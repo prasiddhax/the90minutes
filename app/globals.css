@@ -1,26 +1,18 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
+/* Our design tokens — same values as the Figma variables */
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
+  --color-brand: #FF4A44;
+  --color-brand-dark: #E8352E;
+  --color-brand-subtle: #FFF1F0;
+  --color-ink: #111111;
+  --color-ink-soft: #6B6B6B;
+  --color-line: #EDEDED;
+  --color-page: #F7F7F5;
+  --color-surface: #FFFFFF;
+  --color-win: #1F9D55;
+  --color-draw: #B5B5B5;
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  --font-body: var(--font-barlow), sans-serif;
+  --font-display: var(--font-barlow-condensed), sans-serif;
 }
