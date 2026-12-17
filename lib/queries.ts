@@ -86,17 +86,31 @@ export async function getFirstMatch(seasonId: number) {
 }
 
 export async function getStandings(seasonId: number) {
-  const { data, error } = await supabase
-    .from("standings")
-    .select("club_id, name, slug, played, won, drawn, lost, goal_diff, points")
-    .eq("season_id", seasonId)
-    .order("points", { ascending: false })
-    .order("goal_diff", { ascending: false })
-    .order("goals_for", { ascending: false });
+  const [standings, clubs] = await Promise.all([
+    supabase
+      .from("standings")
+      .select("club_id, name, slug, played, won, drawn, lost, goal_diff, points")
+      .eq("season_id", seasonId)
+      .order("points", { ascending: false })
+      .order("goal_diff", { ascending: false })
+      .order("goals_for", { ascending: false }),
+    supabase.from("clubs").select("id, name, slug").order("name"),
+  ]);
 
-  if (error) throw error;
-  return (data ?? []) as StandingRow[];
+  if (standings.error) throw standings.error;
+
+  const rows = (standings.data ?? []) as StandingRow[];
+  const listed = new Set(rows.map((r) => r.club_id));
+
+  // Clubs that haven't played yet go at the bottom with zeros
+  for (const c of clubs.data ?? []) {
+    if (!listed.has(c.id)) {
+      rows.push({ club_id: c.id, name: c.name, slug: c.slug, played: 0, won: 0, drawn: 0, lost: 0, goal_diff: 0, points: 0 });
+    }
+  }
+  return rows;
 }
+
 
 export async function getLatestArticles(limit = 4) {
   const { data, error } = await supabase
@@ -108,4 +122,14 @@ export async function getLatestArticles(limit = 4) {
 
   if (error) throw error;
   return (data ?? []) as ArticleRow[];
+}
+export async function getSeasonMatches(seasonId: number) {
+  const { data, error } = await supabase
+    .from("matches")
+    .select(MATCH_FIELDS)
+    .eq("season_id", seasonId)
+    .order("kickoff_at");
+
+  if (error) throw error;
+  return (data ?? []) as unknown as MatchRow[];
 }
