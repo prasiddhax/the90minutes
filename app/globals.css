@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-/* Our design tokens — same values as the Figma variables */
+/* Design tokens — same values as the Figma variables */
 @theme inline {
   --color-brand: #FF4A44;
   --color-brand-dark: #E8352E;
@@ -15,4 +15,24 @@
 
   --font-body: var(--font-barlow), sans-serif;
   --font-display: var(--font-barlow-condensed), sans-serif;
+}
+
+/* Small reusable text styles */
+@utility label-caps {
+  font-family: var(--font-barlow-condensed), sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+/* Admin form fields */
+@utility field {
+  width: 100%;
+  border-radius: 6px;
+  border: 1px solid var(--color-line);
+  background: var(--color-surface);
+  padding: 10px 12px;
+  outline: none;
+  &:focus { border-color: var(--color-ink); }
 }

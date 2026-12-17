@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="250 280 610 540">
+  <style>
+    text { fill: #ff4a44; font-family: Bahnschrift, "Barlow Condensed", sans-serif; }
+    .big { font-size: 508.89px; letter-spacing: -.11em; }
+    .small { font-size: 86.49px; letter-spacing: -.11em; }
+    .mid { font-size: 147.49px; letter-spacing: -.05em; }
+  </style>
+  <text class="big" x="313.41" y="680.57">90</text>
+  <text class="small" x="754.38" y="358.68">ty</text>
+  <text class="small" x="262.49" y="680.57">the</text>
+  <text class="mid" x="259.73" y="801.62">MINUTES</text>
+</svg>
