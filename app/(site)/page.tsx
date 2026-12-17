@@ -4,16 +4,19 @@ import { connection } from "next/server";
 import MatchCard from "@/components/MatchCard";
 import Countdown from "@/components/Countdown";
 import StandingsTable from "@/components/StandingsTable";
-import LiveRefresh from "@/components/LiveRefresh";
+import LiveNow from "@/components/LiveNow";
 import Crest from "@/components/Crest";
 import { NewsCardCompact, NewsCardLarge } from "@/components/NewsCard";
 import { AdSlot, Empty, Section, Skeleton } from "@/components/ui";
-import { getCurrentSeason, getFeaturedArticle, getFirstMatch, getLatestArticles, getLeaders, getStandings, getTodaysMatches } from "@/lib/queries";
+import { getCurrentSeason, getFeaturedArticle, getFirstMatch, getLatestArticles, getLeaders, getLiveMatches, getStandings, getTodaysMatches, type MatchRow } from "@/lib/queries";
 import { formatKickoff } from "@/lib/format";
 
 export default function Home() {
   return (
     <main>
+      <Suspense fallback={null}>
+        <LiveStrip />
+      </Suspense>
       <Suspense fallback={null}>
         <SeasonCountdown />
       </Suspense>
@@ -32,7 +35,7 @@ export default function Home() {
         </div>
 
         <aside>
-          <Section title="League table" link={{ href: "/table", label: "Full table" }}>
+          <Section title="League table" link={{ href: "/table", label: "All tables" }}>
             <Suspense fallback={<Skeleton height={480} />}>
               <MiniTable />
             </Suspense>
@@ -68,16 +71,40 @@ async function SeasonCountdown() {
   );
 }
 
+async function LiveStrip() {
+  await connection();
+  return <LiveNow matches={await getLiveMatches()} />;
+}
+
+// Grouped by competition: Nepal internationals first, then by competition order
 async function TodaysMatches() {
   await connection();
   const matches = await getTodaysMatches();
   if (matches.length === 0) return <Empty title="No matches today" link={{ href: "/fixtures", label: "See fixtures" }} />;
+
+  const groups = new Map<string, MatchRow[]>();
+  for (const m of matches) {
+    const key = m.season.competition.name;
+    groups.set(key, [...(groups.get(key) ?? []), m]);
+  }
+  const ordered = [...groups.entries()].sort(([, a], [, b]) => rank(a[0]) - rank(b[0]));
+
   return (
-    <div className="grid gap-3 lg:grid-cols-2">
-      <LiveRefresh />
-      {matches.map((m) => <MatchCard key={m.id} match={m} />)}
+    <div className="space-y-5">
+      {ordered.map(([name, list]) => (
+        <div key={name}>
+          {groups.size > 1 && <p className="mb-2 label-caps text-ink-soft">{name}</p>}
+          <div className="grid gap-3 lg:grid-cols-2">
+            {list.map((m) => <MatchCard key={m.id} match={m} />)}
+          </div>
+        </div>
+      ))}
     </div>
   );
+}
+
+function rank(m: MatchRow) {
+  return m.season.competition.type === "international" ? -1 : 0;
 }
 
 async function News() {
@@ -114,12 +141,18 @@ async function MiniTable() {
   await connection();
   const season = await getCurrentSeason();
   if (!season) return null;
-  return <StandingsTable rows={await getStandings(season.id)} mode="compact" />;
+  return (
+    <>
+      <p className="-mt-1 mb-2 label-caps text-ink-soft">{season.competition.name} · {season.name}</p>
+      <StandingsTable rows={await getStandings(season.id)} mode="compact" />
+    </>
+  );
 }
 
 async function TopScorers() {
   await connection();
-  const leaders = await getLeaders("goals", 5);
+  const season = await getCurrentSeason();
+  const leaders = await getLeaders("goals", 5, season?.competition.id, season?.id);
   if (leaders.length === 0) return <Empty text="Goals will appear here after the first matches." />;
   return (
     <div className="overflow-hidden rounded-lg border border-line bg-surface">

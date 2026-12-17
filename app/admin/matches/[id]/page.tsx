@@ -5,8 +5,23 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { AdminTitle, Btn, Card, Label, fromLocalInput, toLocalInput, useToast } from "@/components/admin/ui";
-import { STATUS_LABEL, type AEvent, type AMatch, type APlayer } from "@/lib/admin-types";
+import { type AEvent, type AMatch, type APlayer } from "@/lib/admin-types";
 import { EVENT_LABEL } from "@/lib/format";
+import { clockNow, PERIOD_LABEL, statusFor, type Period } from "@/lib/clock";
+import MatchClock from "@/components/MatchClock";
+
+// The next button(s) to show for each phase of the match
+const NEXT: Record<Period, { to: Period; label: string; primary?: boolean }[]> = {
+  NS: [{ to: "1H", label: "Kick off", primary: true }],
+  "1H": [{ to: "HT", label: "Half time", primary: true }],
+  HT: [{ to: "2H", label: "Start 2nd half", primary: true }],
+  "2H": [{ to: "FT", label: "Full time", primary: true }, { to: "ET1", label: "Extra time" }],
+  ET1: [{ to: "ETB", label: "ET half time", primary: true }],
+  ETB: [{ to: "ET2", label: "Start ET 2nd half", primary: true }],
+  ET2: [{ to: "FT", label: "Full time", primary: true }, { to: "PEN", label: "Penalties" }],
+  PEN: [{ to: "FT", label: "Full time", primary: true }],
+  FT: [],
+};
 
 const TYPES: AEvent["type"][] = ["goal", "penalty", "own_goal", "yellow", "red", "sub"];
 const GOALS = ["goal", "penalty", "own_goal"];
@@ -21,22 +36,27 @@ export default function LiveEntry() {
   const [match, setMatch] = useState<AMatch | null>(null);
   const [players, setPlayers] = useState<APlayer[]>([]);
   const [events, setEvents] = useState<AEvent[]>([]);
-  const [details, setDetails] = useState({ round: "", kickoff: "", venue: "", highlights: "" });
+  const [details, setDetails] = useState({ round: "", stage: "", kickoff: "", venue: "", highlights: "" });
   const [ev, setEv] = useState({ type: "goal" as AEvent["type"], minute: "", club: "", player: "", second: "", description: "", updateScore: true });
 
   const load = useCallback(async () => {
-    const { data: m } = await supabase.from("matches").select("*, home:clubs!home_club_id(*), away:clubs!away_club_id(*)").eq("id", matchId).maybeSingle();
+    const { data: m } = await supabase.from("matches").select("*, home:clubs!home_club_id(*), away:clubs!away_club_id(*), season:seasons(id, name, competition:competitions(id, name, short_name))").eq("id", matchId).maybeSingle();
     if (!m) return;
     const match = m as AMatch;
     setMatch(match);
-    setDetails({ round: String(match.round ?? ""), kickoff: toLocalInput(match.kickoff_at), venue: match.venue ?? "", highlights: match.highlights_url ?? "" });
-    const [p, e] = await Promise.all([
-      supabase.from("players").select("id, name, slug, number, position, club_id").in("club_id", [match.home_club_id, match.away_club_id]).order("number", { nullsFirst: false }),
+    setDetails({ round: String(match.round ?? ""), stage: match.stage ?? "", kickoff: toLocalInput(match.kickoff_at), venue: match.venue ?? "", highlights: match.highlights_url ?? "" });
+    const teams = [match.home_club_id, match.away_club_id];
+    const [p, squads, e] = await Promise.all([
+      supabase.from("players").select("id, name, slug, number, position, club_id").in("club_id", teams).order("number", { nullsFirst: false }),
+      // National teams: players come from the squad list, with their national shirt number
+      supabase.from("team_players").select("team_id, number, player:players(id, name, slug, number, position)").in("team_id", teams).eq("is_active", true),
       supabase.from("match_events").select("*").eq("match_id", matchId).order("minute", { ascending: false }).order("id", { ascending: false }),
     ]);
-    setPlayers((p.data ?? []) as APlayer[]);
+    const fromSquads = ((squads.data ?? []) as unknown as { team_id: number; number: number | null; player: APlayer }[])
+      .map((r) => ({ ...r.player, number: r.number ?? r.player.number, club_id: r.team_id }));
+    setPlayers([...((p.data ?? []) as APlayer[]), ...fromSquads].sort((a, b) => (a.number ?? 99) - (b.number ?? 99)));
     setEvents((e.data ?? []) as AEvent[]);
-    setEv((cur) => ({ ...cur, minute: cur.minute || String(match.minute ?? ""), club: cur.club || String(match.home_club_id) }));
+    setEv((cur) => ({ ...cur, club: cur.club || String(match.home_club_id) }));
   }, [matchId]);
 
   useEffect(() => { load(); }, [load]);
@@ -64,10 +84,22 @@ export default function LiveEntry() {
 
   async function addEvent(e: React.FormEvent) {
     e.preventDefault();
-    if (!ev.minute) return toast.show("Enter the minute", false);
+    // Empty minute = take it from the live clock (e.g. 45+2)
+    let minute = Number(ev.minute), extra: number | null = null;
+    if (!ev.minute) {
+      const c = clockNow(match!);
+      if (!c.minute) return toast.show("Enter the minute (the match hasn't kicked off)", false);
+      minute = c.minute;
+      extra = c.extra;
+    } else if (ev.minute.includes("+")) {
+      const [a, b] = ev.minute.split("+");
+      minute = Number(a);
+      extra = Number(b) || null;
+    }
     const { error } = await supabase.from("match_events").insert({
       match_id: match!.id,
-      minute: Number(ev.minute),
+      minute,
+      extra_minute: extra,
       type: ev.type,
       club_id: Number(ev.club),
       player_id: ev.player ? Number(ev.player) : null,
@@ -101,10 +133,22 @@ export default function LiveEntry() {
     e.preventDefault();
     await update({
       round: details.round ? Number(details.round) : null,
+      stage: details.stage || null,
       kickoff_at: fromLocalInput(details.kickoff) ?? match!.kickoff_at,
       venue: details.venue || null,
       highlights_url: details.highlights || null,
     }, "Match details saved");
+  }
+
+  // One tap per phase — the clock runs by itself
+  async function goTo(period: Period) {
+    const patch: Partial<AMatch> = { period, status: statusFor(period) };
+    if (period === "1H" || period === "2H" || period === "ET1" || period === "ET2") {
+      patch.period_started_at = new Date().toISOString();
+      patch.clock_offset = 0;
+    }
+    patch.minute = clockNow({ ...match!, ...patch } as AMatch).minute || null;
+    await update(patch, PERIOD_LABEL[period]);
   }
 
   async function deleteMatch() {
@@ -125,7 +169,7 @@ export default function LiveEntry() {
         <div className="space-y-4">
           {/* ---------- Scoreboard ---------- */}
           <div className="rounded-lg bg-ink p-5 text-white">
-            <p className="text-center label-caps opacity-70">Round {match.round ?? "–"}{match.venue ? ` · ${match.venue}` : ""}</p>
+            <p className="text-center label-caps opacity-70">{match.season?.competition.name}{match.stage ? ` · ${match.stage}` : match.round ? ` · Round ${match.round}` : ""}{match.venue ? ` · ${match.venue}` : ""}</p>
             <div className="mt-4 grid grid-cols-[1fr_auto_1fr] items-center gap-4">
               {[{ club: home, key: "home_score" as const }, null, { club: away, key: "away_score" as const }].map((side, i) =>
                 side === null ? (
@@ -143,34 +187,48 @@ export default function LiveEntry() {
               )}
             </div>
 
-            <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
-              {(["scheduled", "live", "halftime", "finished", "postponed"] as const).map((s) => (
-                <button
-                  key={s}
-                  onClick={() => update(
-                    { status: s, ...(s === "live" && !match.minute ? { minute: 1 } : {}), ...(s === "halftime" ? { minute: 45 } : {}), ...(s === "finished" ? { minute: 90 } : {}) },
-                    `Status: ${STATUS_LABEL[s]}`
-                  )}
-                  className={`rounded-full px-3.5 py-1.5 label-caps ${match.status === s ? "bg-brand" : "bg-white/10 hover:bg-white/20"}`}
-                >
-                  {STATUS_LABEL[s]}
-                </button>
-              ))}
+            {/* Clock + phase buttons */}
+            <div className="mt-5 flex flex-col items-center gap-3">
+              <p className="label-caps opacity-70">{PERIOD_LABEL[match.period]}</p>
+              {live && (
+                <p className="font-display text-5xl font-bold">
+                  <MatchClock match={match} fallback="—" />
+                </p>
+              )}
+              <div className="flex flex-wrap justify-center gap-2">
+                {NEXT[match.period].map((n) => (
+                  <button key={n.to} onClick={() => goTo(n.to)}
+                    className={`rounded-lg px-5 py-3 label-caps ${n.primary ? "bg-brand text-base hover:bg-brand-dark" : "bg-white/10 hover:bg-white/20"}`}>
+                    {n.label}
+                  </button>
+                ))}
+              </div>
+              {(match.period === "1H" || match.period === "2H" || match.period === "ET1" || match.period === "ET2") && (
+                <div className="flex items-center gap-2 text-sm">
+                  <span className="opacity-70">Correct clock:</span>
+                  <button onClick={() => update({ clock_offset: match.clock_offset - 60 })} className="rounded bg-white/10 px-2.5 py-1">−1 min</button>
+                  <button onClick={() => update({ clock_offset: match.clock_offset + 60 })} className="rounded bg-white/10 px-2.5 py-1">+1 min</button>
+                </div>
+              )}
+              {(match.period === "PEN" || match.home_pens != null) && (
+                <div className="flex items-center gap-2 text-sm">
+                  <span className="opacity-70">Penalties:</span>
+                  <input type="number" min={0} className="w-14 rounded px-2 py-1 text-center text-ink" value={match.home_pens ?? ""} onChange={(e) => setMatch({ ...match, home_pens: e.target.value === "" ? null : Number(e.target.value) })} onBlur={() => update({ home_pens: match.home_pens })} />
+                  <span>–</span>
+                  <input type="number" min={0} className="w-14 rounded px-2 py-1 text-center text-ink" value={match.away_pens ?? ""} onChange={(e) => setMatch({ ...match, away_pens: e.target.value === "" ? null : Number(e.target.value) })} onBlur={() => update({ away_pens: match.away_pens })} />
+                </div>
+              )}
+              <details className="text-sm">
+                <summary className="cursor-pointer opacity-60">Change phase manually / postpone</summary>
+                <div className="mt-2 flex flex-wrap justify-center gap-1.5">
+                  {(Object.keys(PERIOD_LABEL) as Period[]).map((p) => (
+                    <button key={p} onClick={() => goTo(p)} className={`rounded px-2.5 py-1 ${match.period === p ? "bg-brand" : "bg-white/10"}`}>{PERIOD_LABEL[p]}</button>
+                  ))}
+                  <button onClick={() => update({ status: "postponed", period: "NS" }, "Postponed")} className="rounded bg-white/10 px-2.5 py-1">Postponed</button>
+                </div>
+              </details>
             </div>
-
-            <div className="mt-4 flex items-center justify-center gap-2">
-              <span className="label-caps opacity-70">Minute</span>
-              <button onClick={() => update({ minute: Math.max(0, (match.minute ?? 0) - 1) })} className="size-8 rounded bg-white/10">−</button>
-              <input
-                className="w-16 rounded bg-white px-2 py-1 text-center font-display text-xl font-semibold text-ink"
-                type="number"
-                value={match.minute ?? ""}
-                onChange={(e) => setMatch({ ...match, minute: e.target.value === "" ? null : Number(e.target.value) })}
-                onBlur={() => update({ minute: match.minute })}
-              />
-              <button onClick={() => update({ minute: (match.minute ?? 0) + 1 })} className="size-8 rounded bg-white/10">+</button>
-            </div>
-            {live && <p className="mt-3 text-center text-xs opacity-60">Fans see every change instantly — no need to press save.</p>}
+            <p className="mt-3 text-center text-xs opacity-60">Fans see every change instantly. The minute counts by itself.</p>
           </div>
 
           {/* ---------- Add event ---------- */}
@@ -185,8 +243,9 @@ export default function LiveEntry() {
                 ))}
               </div>
 
+              <p className="text-xs text-ink-soft">Leave the minute empty to use the live clock. Type 45+2 for stoppage time.</p>
               <div className="grid gap-3 md:grid-cols-[90px_1fr_1fr_1fr]">
-                <Label label="Minute"><input className="field" type="number" min={0} value={ev.minute} onChange={(e) => setEv({ ...ev, minute: e.target.value })} /></Label>
+                <Label label="Minute"><input className="field" value={ev.minute} onChange={(e) => setEv({ ...ev, minute: e.target.value })} placeholder={live ? clockNow(match).label.replace("'", "") || "auto" : "e.g. 23"} /></Label>
                 <Label label={ev.type === "own_goal" ? "Goal credited to" : "Team"}>
                   <select className="field" value={ev.club} onChange={(e) => setEv({ ...ev, club: e.target.value, player: "", second: "" })}>
                     <option value={home.id}>{home.name}</option>
@@ -229,6 +288,7 @@ export default function LiveEntry() {
           <Card title="Match details">
             <form onSubmit={saveDetails} className="grid gap-3 md:grid-cols-2">
               <Label label="Round"><input className="field" type="number" value={details.round} onChange={(e) => setDetails({ ...details, round: e.target.value })} /></Label>
+              <Label label="Stage (cups, optional)"><input className="field" value={details.stage} onChange={(e) => setDetails({ ...details, stage: e.target.value })} placeholder="e.g. Group A, Semi-final, Final" /></Label>
               <Label label="Kick-off (Nepal time)"><input className="field" type="datetime-local" value={details.kickoff} onChange={(e) => setDetails({ ...details, kickoff: e.target.value })} /></Label>
               <Label label="Venue"><input className="field" value={details.venue} onChange={(e) => setDetails({ ...details, venue: e.target.value })} /></Label>
               <Label label="Highlights (YouTube link)"><input className="field" value={details.highlights} onChange={(e) => setDetails({ ...details, highlights: e.target.value })} placeholder="https://youtube.com/watch?v=…" /></Label>
@@ -246,7 +306,7 @@ export default function LiveEntry() {
           <div className="divide-y divide-line">
             {events.map((e) => (
               <div key={e.id} className="flex items-start gap-3 py-3">
-                <span className={`w-9 font-display text-xl font-semibold ${GOALS.includes(e.type) ? "text-brand-dark" : "text-ink-soft"}`}>{e.minute}&apos;</span>
+                <span className={`w-14 font-display text-xl font-semibold ${GOALS.includes(e.type) ? "text-brand-dark" : "text-ink-soft"}`}>{e.minute}{e.extra_minute ? `+${e.extra_minute}` : ""}&apos;</span>
                 <div className="flex-1 text-sm">
                   <p className="font-semibold">{EVENT_LABEL[e.type]} — {clubName(e.club_id)}</p>
                   <p className="text-ink-soft">

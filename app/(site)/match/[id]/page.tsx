@@ -47,8 +47,8 @@ async function MatchCentre({ params }: { params: Promise<{ id: string }> }) {
       <section className="bg-ink px-4 py-8 text-white">
         <div className="mx-auto max-w-3xl">
           <p className="text-center label-caps opacity-80">
-            {match.season.competition.slug.toUpperCase()}
-            {match.round ? ` · Round ${match.round}` : ""}
+            {match.season.competition.name}
+            {match.stage ? ` · ${match.stage}` : match.round ? ` · Round ${match.round}` : ""}
             {match.venue ? ` · ${match.venue}` : ""}
           </p>
 
@@ -66,6 +66,10 @@ async function MatchCentre({ params }: { params: Promise<{ id: string }> }) {
             </div>
             <TeamBlock club={match.away} />
           </div>
+
+          {match.home_pens != null && match.away_pens != null && (
+            <p className="mt-3 text-center label-caps opacity-80">Penalties {match.home_pens} – {match.away_pens}</p>
+          )}
 
           {goals.length > 0 && (
             <div className="mt-5 grid grid-cols-2 gap-6 text-sm opacity-80">
@@ -134,7 +138,7 @@ function ScorerList({ events, clubId, alignRight = false }: { events: EventRow[]
     <div className={alignRight ? "text-right" : ""}>
       {mine.map((e) => (
         <p key={e.id}>
-          {e.player?.name ?? "Goal"} {e.minute}&apos;{e.type === "penalty" ? " (pen)" : e.type === "own_goal" ? " (og)" : ""}
+          {e.player?.name ?? "Goal"} {e.minute}{e.extra_minute ? `+${e.extra_minute}` : ""}&apos;{e.type === "penalty" ? " (pen)" : e.type === "own_goal" ? " (og)" : ""}
         </p>
       ))}
     </div>
@@ -156,7 +160,7 @@ function Timeline({ events, match }: { events: EventRow[]; match: MatchRow }) {
         const isGoal = e.type === "goal" || e.type === "penalty" || e.type === "own_goal";
         return (
           <div key={e.id} className="flex gap-3 border-b border-line py-3 last:border-b-0">
-            <span className={`w-10 shrink-0 font-display text-xl font-semibold ${isGoal ? "text-brand-dark" : "text-ink-soft"}`}>{e.minute}&apos;</span>
+            <span className={`w-14 shrink-0 font-display text-xl font-semibold ${isGoal ? "text-brand-dark" : "text-ink-soft"}`}>{e.minute}{e.extra_minute ? `+${e.extra_minute}` : ""}&apos;</span>
             <span className="flex w-3.5 shrink-0 justify-center"><EventIcon type={e.type} /></span>
             <div className="flex-1">
               <p className="font-display text-xl font-semibold leading-6">

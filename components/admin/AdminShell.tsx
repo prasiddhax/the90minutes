@@ -5,14 +5,16 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
+import { CAN, NoAccess, RoleContext, type Role } from "@/components/admin/role";
 
-const NAV = [
-  ["Dashboard", "/admin"],
-  ["Matches & live", "/admin/matches"],
-  ["News", "/admin/news"],
-  ["Clubs", "/admin/clubs"],
-  ["Players", "/admin/players"],
-  ["Season", "/admin/settings"],
+const NAV: [string, string, (r: Role) => boolean][] = [
+  ["Dashboard", "/admin", () => true],
+  ["Matches & live", "/admin/matches", CAN.matches],
+  ["News", "/admin/news", CAN.news],
+  ["Teams & clubs", "/admin/clubs", CAN.manage],
+  ["Players", "/admin/players", CAN.manage],
+  ["Competitions", "/admin/settings", CAN.manage],
+  ["Team access", "/admin/team", CAN.team],
 ];
 
 // Everything under /admin: checks you're logged in, then shows the sidebar.
@@ -21,7 +23,8 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
   const router = useRouter();
   const [session, setSession] = useState<Session | null | undefined>(undefined);
   const [menuOpen, setMenuOpen] = useState(false);
-  const isLogin = pathname === "/admin/login";
+  const [role, setRole] = useState<Role | null>(null);
+  const isLogin = pathname === "/admin/login" || pathname === "/admin/welcome";
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setSession(data.session));
@@ -35,8 +38,19 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
 
   useEffect(() => setMenuOpen(false), [pathname]);
 
+  // Look up this person's role
+  useEffect(() => {
+    if (!session) return;
+    supabase.from("profiles").select("role").eq("id", session.user.id).maybeSingle()
+      .then(({ data }) => setRole((data?.role as Role) ?? "editor"));
+  }, [session]);
+
   if (isLogin) return <>{children}</>;
-  if (!session) return <div className="grid min-h-screen place-items-center text-ink-soft">Loading…</div>;
+  if (!session || !role) return <div className="grid min-h-screen place-items-center text-ink-soft">Loading…</div>;
+
+  // Block pages this role can't use (the database blocks the changes too)
+  const section = NAV.filter(([, href]) => href !== "/admin").find(([, href]) => pathname.startsWith(href));
+  const allowed = !section || section[2](role);
 
   return (
     <div className="min-h-screen md:flex">
@@ -49,7 +63,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
           <button className="label-caps md:hidden" onClick={() => setMenuOpen((v) => !v)}>{menuOpen ? "Close" : "Menu"}</button>
         </div>
         <nav className={`flex-col gap-1 px-3 pb-4 md:flex ${menuOpen ? "flex" : "hidden"}`}>
-          {NAV.map(([label, href]) => {
+          {NAV.filter(([, , allowed]) => allowed(role)).map(([label, href]) => {
             const active = href === "/admin" ? pathname === "/admin" : pathname.startsWith(href);
             return (
               <Link key={href} href={href} className={`rounded-md px-3 py-2.5 ${active ? "bg-white/10" : "opacity-70 hover:opacity-100"}`}>
@@ -61,11 +75,14 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
         </nav>
         <div className={`mt-auto border-t border-white/10 px-5 py-4 text-sm md:block ${menuOpen ? "block" : "hidden"}`}>
           <p className="truncate opacity-70">{session.user.email}</p>
+          <p className="label-caps text-brand">{role}</p>
           <button className="mt-1 underline opacity-70 hover:opacity-100" onClick={() => supabase.auth.signOut()}>Sign out</button>
         </div>
       </aside>
       <main className="min-w-0 flex-1 px-4 py-6 md:px-8 md:py-8">
-        <Suspense fallback={<p className="text-ink-soft">Loading…</p>}>{children}</Suspense>
+        <RoleContext.Provider value={role}>
+          <Suspense fallback={<p className="text-ink-soft">Loading…</p>}>{allowed ? children : <NoAccess />}</Suspense>
+        </RoleContext.Provider>
       </main>
     </div>
   );

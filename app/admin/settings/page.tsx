@@ -2,66 +2,141 @@
 
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
-import { AdminTitle, Btn, Card, Label, fromLocalInput, toLocalInput, useToast } from "@/components/admin/ui";
+import { slugify } from "@/lib/format";
+import { AdminTitle, Btn, Card, ImageUpload, Label, Pill, Toggle, fromLocalInput, toLocalInput, useToast } from "@/components/admin/ui";
+import type { AComp, ASeason } from "@/lib/admin-types";
 
-type Season = { id: number; name: string; starts_at: string | null; is_current: boolean; competition_id: number };
+const EMPTY: Omit<AComp, "id"> = { name: "", slug: "", short_name: "", type: "league", gender: "men", sort_order: 100, is_active: true, logo_url: null };
 
-export default function SeasonSettings() {
+// COMPETITIONS — leagues, cups and internationals, each with its own seasons
+export default function CompetitionsAdmin() {
   const toast = useToast();
-  const [season, setSeason] = useState<Season | null>(null);
-  const [competition, setCompetition] = useState({ id: 0, name: "" });
-  const [form, setForm] = useState({ name: "", starts: "" });
+  const [comps, setComps] = useState<AComp[]>([]);
+  const [sel, setSel] = useState<number | "new" | null>(null);
+  const [form, setForm] = useState<Omit<AComp, "id">>(EMPTY);
+  const [seasons, setSeasons] = useState<ASeason[]>([]);
 
-  useEffect(() => {
-    (async () => {
-      const { data } = await supabase.from("seasons").select("*").eq("is_current", true).order("id", { ascending: false }).limit(1).maybeSingle();
-      if (!data) return;
-      setSeason(data as Season);
-      setForm({ name: data.name, starts: toLocalInput(data.starts_at) });
-      const { data: comp } = await supabase.from("competitions").select("id, name").eq("id", data.competition_id).single();
-      if (comp) setCompetition(comp);
-    })();
-  }, []);
+  async function load(select?: number) {
+    const { data } = await supabase.from("competitions").select("*").order("sort_order").order("name");
+    const list = (data ?? []) as AComp[];
+    setComps(list);
+    const id = select ?? (typeof sel === "number" ? sel : list[0]?.id);
+    if (id) open(list.find((c) => c.id === id)!);
+  }
+  useEffect(() => { load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function open(c: AComp) {
+    setSel(c.id);
+    const { id: _id, ...rest } = c;
+    setForm({ ...rest, short_name: rest.short_name ?? "" });
+    const { data } = await supabase.from("seasons").select("*").eq("competition_id", c.id).order("id", { ascending: false });
+    setSeasons((data ?? []) as ASeason[]);
+  }
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
-    if (!season) return;
-    const [a, b] = await Promise.all([
-      supabase.from("seasons").update({ name: form.name, starts_at: fromLocalInput(form.starts) }).eq("id", season.id),
-      supabase.from("competitions").update({ name: competition.name }).eq("id", competition.id),
-    ]);
-    if (a.error || b.error) return toast.show((a.error ?? b.error)!.message, false);
-    toast.show("Saved");
+    const row = { ...form, slug: form.slug || slugify(form.name), short_name: form.short_name || null };
+    if (sel === "new") {
+      const { data, error } = await supabase.from("competitions").insert(row).select("id").single();
+      if (error) return toast.show(error.message, false);
+      await supabase.from("seasons").insert({ competition_id: data.id, name: "2026/27", slug: "2026-27", is_current: true });
+      toast.show("Competition added with a 2026/27 season");
+      load(data.id);
+    } else if (sel) {
+      const { error } = await supabase.from("competitions").update(row).eq("id", sel);
+      if (error) return toast.show(error.message, false);
+      toast.show("Saved");
+      load(sel);
+    }
   }
 
-  async function newSeason() {
-    if (!season) return;
-    const name = prompt("Name of the new season, e.g. 2027/28");
+  async function saveSeason(s: ASeason) {
+    const { error } = await supabase.from("seasons").update({ name: s.name, starts_at: s.starts_at }).eq("id", s.id);
+    toast.show(error ? error.message : "Season saved", !error);
+  }
+
+  async function makeCurrent(s: ASeason) {
+    await supabase.from("seasons").update({ is_current: false }).eq("competition_id", s.competition_id);
+    await supabase.from("seasons").update({ is_current: true }).eq("id", s.id);
+    toast.show(`${s.name} is now the current season`);
+    load(s.competition_id);
+  }
+
+  async function addSeason() {
+    if (typeof sel !== "number") return;
+    const name = prompt("Season name, e.g. 2027/28 or 2027");
     if (!name) return;
-    const { error } = await supabase.from("seasons").insert({ competition_id: season.competition_id, name, slug: name.replace("/", "-"), is_current: true });
+    const { error } = await supabase.from("seasons").insert({ competition_id: sel, name, slug: slugify(name), is_current: false });
     if (error) return toast.show(error.message, false);
-    await supabase.from("seasons").update({ is_current: false }).eq("id", season.id);
-    location.reload();
+    load(sel);
   }
 
   return (
     <>
-      <AdminTitle title="Season" />
-      <div className="grid max-w-3xl gap-4">
-        <Card title="Current season">
-          <form onSubmit={save} className="grid gap-4 md:grid-cols-2">
-            <Label label="Competition name"><input className="field" value={competition.name} onChange={(e) => setCompetition({ ...competition, name: e.target.value })} /></Label>
-            <Label label="Season"><input className="field" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Label>
-            <Label label="Season kicks off (Nepal time)" hint="Drives the countdown on the homepage. It disappears automatically at this time.">
-              <input className="field" type="datetime-local" value={form.starts} onChange={(e) => setForm({ ...form, starts: e.target.value })} />
-            </Label>
-            <div className="flex items-end justify-end"><Btn kind="primary">Save</Btn></div>
-          </form>
+      <AdminTitle title="Competitions">
+        <Btn kind="primary" onClick={() => { setSel("new"); setForm(EMPTY); setSeasons([]); }}>+ Add competition</Btn>
+      </AdminTitle>
+
+      <div className="grid gap-4 lg:grid-cols-[300px_1fr]">
+        <Card className="h-fit !p-2">
+          {comps.map((c) => (
+            <button key={c.id} onClick={() => open(c)} className={`flex w-full items-center gap-2 rounded-md px-3 py-2.5 text-left ${sel === c.id ? "bg-page" : "hover:bg-page"}`}>
+              <span className="flex-1 font-semibold">{c.name}</span>
+              {!c.is_active && <Pill text="Hidden" />}
+            </button>
+          ))}
         </Card>
-        <Card title="Start a new season">
-          <p className="mb-3 text-sm text-ink-soft">Creates a fresh season with an empty table. The old season&apos;s matches stay in the database.</p>
-          <Btn onClick={newSeason}>+ New season</Btn>
-        </Card>
+
+        {sel !== null && (
+          <div className="space-y-4">
+            <Card title={sel === "new" ? "New competition" : "Details"}>
+              <form onSubmit={save} className="grid gap-4 md:grid-cols-2">
+                <Label label="Name"><input className="field" required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value, ...(sel === "new" ? { slug: slugify(e.target.value) } : {}) })} /></Label>
+                <Label label="Short name (on match cards)"><input className="field" value={form.short_name ?? ""} onChange={(e) => setForm({ ...form, short_name: e.target.value })} placeholder="e.g. NFL" /></Label>
+                <Label label="Type">
+                  <select className="field" value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })}>
+                    <option value="league">League (has a table)</option>
+                    <option value="cup">Cup (rounds / groups)</option>
+                    <option value="international">International (national teams)</option>
+                  </select>
+                </Label>
+                <Label label="Men or women">
+                  <select className="field" value={form.gender} onChange={(e) => setForm({ ...form, gender: e.target.value })}>
+                    <option value="men">Men</option><option value="women">Women</option>
+                  </select>
+                </Label>
+                <Label label="Order in menus" hint="Lower numbers show first. The main league should be 1.">
+                  <input className="field" type="number" value={form.sort_order} onChange={(e) => setForm({ ...form, sort_order: Number(e.target.value) })} />
+                </Label>
+                <Label label="Web address" hint={`/competitions/${form.slug || "…"}`}>
+                  <input className="field" value={form.slug} onChange={(e) => setForm({ ...form, slug: slugify(e.target.value) })} />
+                </Label>
+                <div className="md:col-span-2"><Toggle label="Show on the website" value={form.is_active} onChange={(v) => setForm({ ...form, is_active: v })} /></div>
+                <div className="md:col-span-2 md:w-64"><ImageUpload label="Logo (optional)" value={form.logo_url} onChange={(v) => setForm({ ...form, logo_url: v })} folder="competitions" keepPng maxSize={400} /></div>
+                <div className="flex justify-end md:col-span-2"><Btn kind="primary">Save</Btn></div>
+              </form>
+            </Card>
+
+            {sel !== "new" && (
+              <Card title="Seasons">
+                <div className="divide-y divide-line">
+                  {seasons.map((s) => (
+                    <div key={s.id} className="grid items-end gap-3 py-3 md:grid-cols-[140px_1fr_auto_auto]">
+                      <Label label="Season"><input className="field" value={s.name} onChange={(e) => setSeasons(seasons.map((x) => x.id === s.id ? { ...x, name: e.target.value } : x))} /></Label>
+                      <Label label="Kicks off (for the homepage countdown)">
+                        <input className="field" type="datetime-local" value={toLocalInput(s.starts_at)} onChange={(e) => setSeasons(seasons.map((x) => x.id === s.id ? { ...x, starts_at: fromLocalInput(e.target.value) } : x))} />
+                      </Label>
+                      {s.is_current ? <Pill text="Current" tone="green" /> : <Btn type="button" onClick={() => makeCurrent(s)}>Make current</Btn>}
+                      <Btn type="button" kind="dark" onClick={() => saveSeason(s)}>Save</Btn>
+                    </div>
+                  ))}
+                </div>
+                <Btn className="mt-3" onClick={addSeason}>+ Add season</Btn>
+                <p className="mt-2 text-xs text-ink-soft">New matches are added to the current season. Old seasons keep their results and tables.</p>
+              </Card>
+            )}
+          </div>
+        )}
       </div>
       {toast.node}
     </>

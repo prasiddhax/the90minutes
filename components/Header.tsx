@@ -1,11 +1,12 @@
+import { Suspense } from "react";
 import Link from "next/link";
+import { connection } from "next/server";
+import MobileMenu from "@/components/MobileMenu";
+import { getCompetitions } from "@/lib/queries";
 
-const links = [
-  { href: "/news", label: "News" },
-  { href: "/table", label: "Table" },
-  { href: "/fixtures", label: "Fixtures" },
-  { href: "/clubs", label: "Clubs", desktopOnly: true },
-  { href: "/stats", label: "Stats", desktopOnly: true },
+const NEPAL = [
+  { href: "/nepal/men", label: "Nepal men" },
+  { href: "/nepal/women", label: "Nepal women" },
 ];
 
 export default function Header() {
@@ -17,20 +18,88 @@ export default function Header() {
           <img src="/logo-white.svg" alt="The 90 Minutes" className="h-12 w-auto" />
         </Link>
 
-        <nav className="flex items-center gap-4 label-caps md:gap-8">
-          {links.map((l) => (
-            <Link key={l.href} href={l.href} className={`hover:opacity-80 ${l.desktopOnly ? "hidden md:inline" : ""}`}>
-              {l.label}
-            </Link>
-          ))}
-          <Link href="/search" aria-label="Search" className="hover:opacity-80">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
-              <circle cx="11" cy="11" r="7" />
-              <path d="m20 20-3.5-3.5" />
-            </svg>
-          </Link>
+        {/* Desktop */}
+        <nav className="hidden items-center gap-6 label-caps lg:flex">
+          <NavLink href="/news">News</NavLink>
+          <NavLink href="/fixtures">Fixtures</NavLink>
+          <NavLink href="/table">Tables</NavLink>
+          <Dropdown label="Nepal">
+            {NEPAL.map((l) => <DropItem key={l.href} href={l.href}>{l.label}</DropItem>)}
+          </Dropdown>
+          <Dropdown label="Competitions">
+            <Suspense fallback={<span className="block px-4 py-2 opacity-60">Loading…</span>}>
+              <CompetitionLinks />
+            </Suspense>
+            <DropItem href="/competitions">All competitions →</DropItem>
+          </Dropdown>
+          <NavLink href="/clubs">Clubs</NavLink>
+          <NavLink href="/stats">Stats</NavLink>
+          <SearchIcon />
         </nav>
+
+        {/* Mobile */}
+        <div className="flex items-center gap-4 lg:hidden">
+          <SearchIcon />
+          <Suspense fallback={<span className="w-6" />}>
+            <MobileMenu
+              nepal={NEPAL}
+              competitions={
+                <Suspense fallback={null}>
+                  <CompetitionLinks mobile />
+                </Suspense>
+              }
+            />
+          </Suspense>
+        </div>
       </div>
     </header>
+  );
+}
+
+async function CompetitionLinks({ mobile = false }: { mobile?: boolean }) {
+  await connection();
+  const comps = (await getCompetitions()).filter((c) => c.type !== "international");
+  return (
+    <>
+      {comps.map((c) =>
+        mobile ? (
+          <Link key={c.id} href={`/competitions/${c.slug}`} className="block py-2 pl-3 text-lg opacity-90">{c.name}</Link>
+        ) : (
+          <DropItem key={c.id} href={`/competitions/${c.slug}`}>{c.name}</DropItem>
+        )
+      )}
+    </>
+  );
+}
+
+function NavLink({ href, children }: { href: string; children: React.ReactNode }) {
+  return <Link href={href} className="hover:opacity-80">{children}</Link>;
+}
+
+function Dropdown({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="group relative">
+      <button className="flex items-center gap-1 label-caps hover:opacity-80">
+        {label} <span className="text-[10px]">▾</span>
+      </button>
+      <div className="invisible absolute left-1/2 top-full z-40 w-60 -translate-x-1/2 pt-3 opacity-0 transition group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100">
+        <div className="overflow-hidden rounded-lg bg-surface py-2 text-ink shadow-xl ring-1 ring-black/5">{children}</div>
+      </div>
+    </div>
+  );
+}
+
+function DropItem({ href, children }: { href: string; children: React.ReactNode }) {
+  return <Link href={href} className="block px-4 py-2 normal-case tracking-normal font-body text-[15px] font-medium hover:bg-page">{children}</Link>;
+}
+
+function SearchIcon() {
+  return (
+    <Link href="/search" aria-label="Search" className="hover:opacity-80">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
+        <circle cx="11" cy="11" r="7" />
+        <path d="m20 20-3.5-3.5" />
+      </svg>
+    </Link>
   );
 }

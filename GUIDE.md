@@ -9,7 +9,11 @@
 | `app/(site)/match/[id]/page.tsx` | Match Centre (`[id]` = any match number) |
 | `app/(site)/news/[slug]/page.tsx` | One article |
 | `app/admin/` | The admin panel (login needed) |
-| `app/admin/matches/[id]/page.tsx` | **Live entry** — score buttons, status, goals/cards/subs |
+| `app/admin/matches/[id]/page.tsx` | **Live entry** — phase buttons, automatic clock, score, goals/cards/subs |
+| `lib/clock.ts` | How the automatic match minute is worked out |
+| `app/(site)/nepal/[team]/page.tsx` | Nepal men / women pages |
+| `app/(site)/competitions/` | Competitions list and each competition's page |
+| `app/api/team/route.ts` | Sends team invites (runs on the server with the secret key) |
 | `components/` | Reusable pieces: `MatchCard`, `StandingsTable`, `Header`, `Footer`, `Countdown`… |
 | `components/admin/` | Admin-only pieces (buttons, image upload…) |
 | `lib/queries.ts` | Every question the site asks the database |
@@ -21,13 +25,19 @@
 
 ## Everyday tasks (all in /admin)
 
-- **Live match:** Matches & live → open the match → set status *Live* → use **+ / −** for the score, or *Add event* for goals (adds to the score automatically), cards and subs. Fans' pages update instantly.
-- **Full time:** press *Full time*. The league table, form and top scorers update by themselves.
+- **Live match:** Matches & live → pick the competition → open the match → tap **Kick off**. The minute runs by itself.
+  Then **Half time → Start 2nd half → Full time** (or Extra time / Penalties in cups). Late tap? Use *Correct clock ±1 min*.
+- **Goals, cards, subs:** *Add event* — leave the minute empty and it uses the live clock (45+2 included). A goal adds to the score automatically.
+- **Full time:** the league table, form and stats update by themselves.
+- **Team access (owner only):** Team access → invite by email, choose a role (Admin, Editor, Reporter). Change or remove any time.
+- **Competitions:** add leagues/cups, set the order, men/women, logo, seasons and the season start date (homepage countdown).
+- **National teams:** Players → tick *In the Nepal squad* + shirt number. Opponents (India etc.) go in Teams & clubs → National teams.
+- **Player bio & career:** in the player editor — former clubs with years and past apps/goals/assists count towards all-time stats.
 - **Highlights:** paste the YouTube link in *Match details*.
 - **News:** News → + New article → write → *Publish*. Tick *Top story* to feature it on the homepage.
 - **Fixtures:** Matches → + Add match.
 - **Squads:** Clubs → open club → *Squad* → + Add player (use *Save & add another* for speed).
-- **Season countdown:** Season → set the kick-off date.
+- **Season countdown:** Competitions → season → *Kicks off*.
 
 ## Article formatting
 Blank line = new paragraph · `## ` = sub-heading · `> ` = pull quote · `- ` = bullet · `**bold**` · a YouTube link on its own line = embedded video.

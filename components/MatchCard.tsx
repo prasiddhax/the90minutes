@@ -1,24 +1,30 @@
 import Link from "next/link";
 import Crest from "@/components/Crest";
 import KickoffCountdown from "@/components/KickoffCountdown";
+import MatchClock from "@/components/MatchClock";
 import { cardStatus, formatKickoff, type CardStatus } from "@/lib/format";
 import type { MatchRow } from "@/lib/queries";
+
+export function competitionLabel(m: MatchRow) {
+  const c = m.season.competition;
+  return [c.short_name ?? c.name, m.stage ?? (m.round ? `Round ${m.round}` : null)].filter(Boolean).join(" · ");
+}
 
 // The same card you designed in Figma: Upcoming / Live / Full time (+ Postponed)
 export default function MatchCard({ match }: { match: MatchRow }) {
   const status = cardStatus(match.status);
-  const label = `${match.season.competition.slug.toUpperCase()}${match.round ? ` · Round ${match.round}` : ""}`;
+  const pens = match.home_pens != null && match.away_pens != null;
 
   return (
-    <Link href={`/match/${match.id}`} className="block rounded-lg border border-line bg-surface p-4 transition hover:border-ink-soft">
-      <div className="flex items-center justify-between">
-        <span className="label-caps text-ink-soft">{label}</span>
+    <Link href={`/match/${match.id}`} className={`block rounded-lg border bg-surface p-4 transition hover:border-ink-soft ${status === "live" ? "border-brand/40" : "border-line"}`}>
+      <div className="flex items-center justify-between gap-2">
+        <span className="truncate label-caps text-ink-soft">{competitionLabel(match)}</span>
         <StatusPill status={status} match={match} />
       </div>
 
       <div className="mt-3 space-y-3">
-        <TeamRow name={match.home.name} crest={match.home.crest_url} score={match.home_score} status={status} />
-        <TeamRow name={match.away.name} crest={match.away.crest_url} score={match.away_score} status={status} />
+        <TeamRow name={match.home.name} crest={match.home.crest_url} score={match.home_score} pens={pens ? match.home_pens : null} status={status} />
+        <TeamRow name={match.away.name} crest={match.away.crest_url} score={match.away_score} pens={pens ? match.away_pens : null} status={status} />
       </div>
 
       {status === "upcoming" && <KickoffCountdown kickoff={match.kickoff_at} />}
@@ -26,13 +32,13 @@ export default function MatchCard({ match }: { match: MatchRow }) {
   );
 }
 
-export function StatusPill({ status, match }: { status: CardStatus; match: Pick<MatchRow, "status" | "minute" | "kickoff_at"> }) {
-  const base = "flex items-center gap-1.5 rounded px-2 py-0.5 label-caps";
+export function StatusPill({ status, match }: { status: CardStatus; match: Pick<MatchRow, "status" | "minute" | "kickoff_at" | "period" | "period_started_at" | "clock_offset"> }) {
+  const base = "flex shrink-0 items-center gap-1.5 rounded px-2 py-0.5 label-caps";
   if (status === "live") {
     return (
       <span className={`${base} bg-brand text-white`}>
         <span className="size-1.5 animate-pulse rounded-full bg-white" />
-        {match.status === "halftime" ? "HT" : match.minute ? `${match.minute}'` : "Live"}
+        <MatchClock match={match} fallback={match.status === "halftime" ? "HT" : "Live"} />
       </span>
     );
   }
@@ -41,12 +47,13 @@ export function StatusPill({ status, match }: { status: CardStatus; match: Pick<
   return <span className={`${base} bg-page text-ink`}>{formatKickoff(match.kickoff_at)}</span>;
 }
 
-function TeamRow({ name, crest, score, status }: { name: string; crest: string | null; score: number; status: CardStatus }) {
+function TeamRow({ name, crest, score, pens, status }: { name: string; crest: string | null; score: number; pens: number | null; status: CardStatus }) {
   const showScore = status === "live" || status === "finished";
   return (
     <div className="flex items-center gap-3">
       <Crest url={crest} name={name} />
-      <span className="flex-1 font-display text-xl font-semibold">{name}</span>
+      <span className="flex-1 truncate font-display text-xl font-semibold">{name}</span>
+      {pens != null && <span className="text-sm text-ink-soft">({pens})</span>}
       <span className={`font-display text-[28px] font-semibold leading-none ${showScore ? "" : "text-ink-soft"}`}>
         {showScore ? score : "–"}
       </span>

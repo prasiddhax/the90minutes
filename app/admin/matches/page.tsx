@@ -4,27 +4,35 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase";
 import { AdminTitle, Btn, Card, Label, Pill, fromLocalInput, useToast } from "@/components/admin/ui";
-import { STATUS_LABEL, type AClub, type AMatch } from "@/lib/admin-types";
+import { STATUS_LABEL, type AClub, type AComp, type AMatch } from "@/lib/admin-types";
 
 export default function MatchesAdmin() {
   const [matches, setMatches] = useState<AMatch[]>([]);
   const [clubs, setClubs] = useState<AClub[]>([]);
   const [seasonId, setSeasonId] = useState<number | null>(null);
+  const [comps, setComps] = useState<AComp[]>([]);
+  const [compId, setCompId] = useState<number | null>(null);
   const [round, setRound] = useState<number | "all">("all");
   const [adding, setAdding] = useState(false);
   const [form, setForm] = useState({ round: "1", home: "", away: "", kickoff: "", venue: "" });
   const toast = useToast();
 
-  async function load() {
-    const { data: season } = await supabase.from("seasons").select("id").eq("is_current", true).order("id", { ascending: false }).limit(1).maybeSingle();
-    if (!season) return;
-    setSeasonId(season.id);
+  async function load(cid = compId) {
+    const { data: cs } = await supabase.from("competitions").select("*").order("sort_order").order("name");
+    const list = (cs ?? []) as AComp[];
+    setComps(list);
+    const chosen = cid ?? list.find((c) => c.type === "league")?.id ?? list[0]?.id ?? null;
+    setCompId(chosen);
+    if (!chosen) return;
+    const { data: season } = await supabase.from("seasons").select("id").eq("competition_id", chosen).eq("is_current", true).order("id", { ascending: false }).limit(1).maybeSingle();
+    setSeasonId(season?.id ?? null);
     const [m, c] = await Promise.all([
-      supabase.from("matches").select("*, home:clubs!home_club_id(*), away:clubs!away_club_id(*)").eq("season_id", season.id).order("kickoff_at"),
-      supabase.from("clubs").select("*").order("name"),
+      season ? supabase.from("matches").select("*, home:clubs!home_club_id(*), away:clubs!away_club_id(*)").eq("season_id", season.id).order("kickoff_at") : Promise.resolve({ data: [] }),
+      supabase.from("clubs").select("*").order("team_type").order("name"),
     ]);
     setMatches((m.data ?? []) as AMatch[]);
     setClubs((c.data ?? []) as AClub[]);
+    setRound("all");
   }
   useEffect(() => { load(); }, []);
 
@@ -52,6 +60,7 @@ export default function MatchesAdmin() {
   return (
     <>
       <AdminTitle title="Matches">
+        <span className="self-center text-sm text-ink-soft">Opponent not listed? Add it in Teams &amp; clubs.</span>
         <Btn kind="primary" onClick={() => setAdding((v) => !v)}>{adding ? "Close" : "+ Add match"}</Btn>
       </AdminTitle>
 
@@ -63,7 +72,7 @@ export default function MatchesAdmin() {
               <Label label="Home club">
                 <select className="field" required value={form.home} onChange={(e) => setForm({ ...form, home: e.target.value })}>
                   <option value="">Choose…</option>
-                  {clubs.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                  <TeamOptions clubs={clubs} />
                 </select>
               </Label>
             </div>
@@ -71,7 +80,7 @@ export default function MatchesAdmin() {
               <Label label="Away club">
                 <select className="field" required value={form.away} onChange={(e) => setForm({ ...form, away: e.target.value })}>
                   <option value="">Choose…</option>
-                  {clubs.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                  <TeamOptions clubs={clubs} />
                 </select>
               </Label>
             </div>
@@ -82,6 +91,12 @@ export default function MatchesAdmin() {
         </Card>
       )}
 
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <select className="field max-w-xs" value={compId ?? ""} onChange={(e) => load(Number(e.target.value))}>
+          {comps.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+        </select>
+        {!seasonId && <span className="text-sm text-brand-dark">This competition has no current season — add one in Competitions.</span>}
+      </div>
       <div className="mb-3 flex flex-wrap gap-2">
         {(["all", ...rounds] as const).map((r) => (
           <button key={r} onClick={() => setRound(r)} className={`rounded-full px-3.5 py-1.5 label-caps ${round === r ? "bg-ink text-white" : "border border-line bg-surface"}`}>
@@ -111,6 +126,15 @@ export default function MatchesAdmin() {
         </div>
       </Card>
       {toast.node}
+    </>
+  );
+}
+
+function TeamOptions({ clubs }: { clubs: AClub[] }) {
+  return (
+    <>
+      <optgroup label="Clubs">{clubs.filter((c) => c.team_type === "club").map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</optgroup>
+      <optgroup label="National teams">{clubs.filter((c) => c.team_type === "national").map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</optgroup>
     </>
   );
 }
