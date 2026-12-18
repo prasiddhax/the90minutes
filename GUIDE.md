@@ -33,6 +33,9 @@
 - **Penalty shootout:** tap *Penalties*, then for each kick pick the team and player and tap **✓ Scored** or **✗ Missed**. The shootout score counts itself.
 - **Competition format:** Competitions → pick one → *Format*: add stages in order — League (one table), Groups (Group A, B… with their teams), Knockout (bracket), Friendlies (no table). Set "Top qualify" to highlight who goes through.
 - **Adding a match:** choose its stage, and the group (group stages) or round name (knockouts, e.g. Semi-final).
+- **Homepage:** Homepage → choose the featured table (competition + group) and the top-scorers list (competition, this season or all-time).
+- **Clubs per competition:** Competitions → pick one → *Teams in this competition* → tick the clubs. They then show under that competition on the Clubs and Players pages.
+- **Clean sheets:** in Live entry, pick each team's goalkeeper. Clean sheets are counted at full time.
 - **Countdowns:** Countdowns → + New countdown (auction, launch, draw…). It shows on the homepage and turns into "Happening now" at the start.
 - **Team access (owner only):** Team access → invite by email, choose a role (Admin, Editor, Reporter). Change or remove any time.
 - **Competitions:** add leagues/cups, set the order, men/women, logo, seasons and the season start date (homepage countdown).

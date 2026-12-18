@@ -288,6 +288,26 @@ export default function LiveEntry() {
             <p className="mt-3 text-center text-xs opacity-60">Fans see every change instantly. The minute counts by itself.</p>
           </div>
 
+          {/* ---------- Goalkeepers (for clean sheets) ---------- */}
+          <Card title="Goalkeepers">
+            <p className="mb-3 text-sm text-ink-soft">Pick who played in goal. A clean sheet is credited automatically at full time if their team conceded nothing.</p>
+            <div className="grid gap-3 md:grid-cols-2">
+              {([[home, "home_keeper_id"], [away, "away_keeper_id"]] as const).map(([team, field]) => {
+                const squad = players.filter((p) => p.club_id === team.id);
+                const gks = squad.filter((p) => p.position === "Goalkeeper");
+                return (
+                  <Label key={field} label={team.name}>
+                    <select className="field" value={match[field] ?? ""} onChange={(e) => update({ [field]: e.target.value ? Number(e.target.value) : null }, "Goalkeeper saved")}>
+                      <option value="">— choose —</option>
+                      {gks.length > 0 && <optgroup label="Goalkeepers">{gks.map((p) => <option key={p.id} value={p.id}>{p.number ? `#${p.number} ` : ""}{p.name}</option>)}</optgroup>}
+                      <optgroup label="Others">{squad.filter((p) => p.position !== "Goalkeeper").map((p) => <option key={p.id} value={p.id}>{p.number ? `#${p.number} ` : ""}{p.name}</option>)}</optgroup>
+                    </select>
+                  </Label>
+                );
+              })}
+            </div>
+          </Card>
+
           {/* ---------- Penalty shootout ---------- */}
           {(match.period === "PEN" || kicks.length > 0) && (
             <Card title="Penalty shootout">

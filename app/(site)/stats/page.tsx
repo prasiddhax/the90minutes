@@ -4,13 +4,16 @@ import { connection } from "next/server";
 import LeadersList from "@/components/views/LeadersList";
 import CompetitionChips from "@/components/views/CompetitionChips";
 import { AdSlot, Chips, PageTitle, Skeleton } from "@/components/ui";
-import { getCompetitions, getCurrentSeason, getLeaders } from "@/lib/queries";
+import { getCompetitions, getCurrentSeason, getLeaders, type LeaderKind } from "@/lib/queries";
 
-export const metadata: Metadata = { title: "Player stats", description: "Top scorers, assists and discipline in Nepali football, by competition and season.", alternates: { canonical: "/stats" } };
+export const metadata: Metadata = {
+  title: "Player stats",
+  description: "Top scorers, assists, clean sheets and discipline in Nepali football — by competition, this season and all-time.",
+  alternates: { canonical: "/stats" },
+};
 
-const TABS = { goals: "Goals", assists: "Assists", yellow: "Yellow cards", red: "Red cards" } as const;
-type Kind = keyof typeof TABS;
-type Params = Promise<{ type?: string; c?: string }>;
+const TABS: Record<LeaderKind, string> = { goals: "Goals", assists: "Assists", clean_sheets: "Clean sheets", yellow: "Yellow cards", red: "Red cards" };
+type Params = Promise<{ type?: string; c?: string; scope?: string }>;
 
 export default function StatsPage({ searchParams }: { searchParams: Params }) {
   return (
@@ -24,21 +27,36 @@ export default function StatsPage({ searchParams }: { searchParams: Params }) {
 }
 
 async function Leaders({ searchParams }: { searchParams: Params }) {
-  const { type, c } = await searchParams;
+  const { type, c, scope } = await searchParams;
   await connection();
-  const kind: Kind = type && type in TABS ? (type as Kind) : "goals";
+  const kind: LeaderKind = type && type in TABS ? (type as LeaderKind) : "goals";
+  const allTime = scope === "alltime";
   const comps = await getCompetitions();
-  const slug = c ?? comps.find((x) => x.type === "league")?.slug;
-  const season = slug ? await getCurrentSeason(slug) : null;
-  const rows = await getLeaders(kind, 20, season?.competition.id, season?.id);
+  const season = c ? await getCurrentSeason(c) : null;
+  const rows = await getLeaders(kind, 25, season?.competition.id, allTime ? undefined : season?.id);
+
+  const link = (p: { type?: string; c?: string; scope?: string }) => {
+    const q = new URLSearchParams(Object.entries({ type: kind, c, scope, ...p }).filter(([, v]) => v) as [string, string][]);
+    return `/stats?${q}`;
+  };
 
   return (
     <>
-      <CompetitionChips comps={comps} active={slug} base="/stats" extra={`&type=${kind}`} />
-      <div className="mt-3">
-        <Chips items={(Object.keys(TABS) as Kind[]).map((k) => ({ href: `/stats?type=${k}${slug ? `&c=${slug}` : ""}`, label: TABS[k], active: k === kind }))} />
+      <CompetitionChips comps={comps} active={c} base="/stats" allLabel="All competitions" extra={`&type=${kind}${allTime ? "&scope=alltime" : ""}`} />
+      <div className="mt-3 flex flex-wrap items-center gap-3">
+        <Chips items={(Object.keys(TABS) as LeaderKind[]).map((k) => ({ href: link({ type: k }), label: TABS[k], active: k === kind }))} />
+        <div className="ml-auto">
+          <Chips items={[
+            { href: link({ scope: "" }), label: c ? "This season" : "All seasons", active: !allTime },
+            { href: link({ scope: "alltime" }), label: "All-time", active: allTime },
+          ]} />
+        </div>
       </div>
-      {season && <p className="mt-4 label-caps text-ink-soft">{season.competition.name} · {season.name}</p>}
+      <p className="mt-4 label-caps text-ink-soft">
+        {season ? season.competition.name : "All competitions"} · {allTime ? "All-time" : season ? season.name : "Every season on record"}
+        {kind === "clean_sheets" && " · goalkeeper chosen for each match"}
+        {!c && allTime && (kind === "goals" || kind === "assists") && " · includes career history before the site"}
+      </p>
       <div className="mt-3 md:grid md:grid-cols-[1fr_380px] md:gap-10">
         <LeadersList rows={rows} />
         <aside className="mt-6 md:mt-0"><AdSlot height={600} /></aside>

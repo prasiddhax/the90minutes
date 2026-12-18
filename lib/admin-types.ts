@@ -10,6 +10,7 @@ export type AMatch = {
   home_pens: number | null; away_pens: number | null; stage: string | null;
   slug: string | null; round_name: string | null; stage_id: number | null; group_id: number | null;
   added_1h: number | null; added_2h: number | null; added_et1: number | null; added_et2: number | null;
+  home_keeper_id: number | null; away_keeper_id: number | null;
   season?: { id: number; name: string; competition: { id: number; name: string; short_name: string | null } };
   home_club_id: number; away_club_id: number;
   home?: AClub; away?: AClub;

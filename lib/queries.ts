@@ -317,7 +317,53 @@ export async function getForm(seasonId: number) {
 
 // ---------- Player stats (calculated from match events) ----------
 
-export async function getLeaders(kind: "goals" | "assists" | "yellow" | "red", limit = 20, competitionId?: number, seasonId?: number) {
+export type LeaderKind = "goals" | "assists" | "yellow" | "red" | "clean_sheets";
+
+// Leaderboards. competitionId empty = all competitions. seasonId empty = all seasons (all-time).
+// All-time across all competitions also adds the past numbers from players' career history.
+export async function getLeaders(kind: LeaderKind, limit = 20, competitionId?: number, seasonId?: number) {
+  if (kind === "clean_sheets") return getCleanSheets(limit, competitionId, seasonId);
+  const rows = await eventLeaders(kind, 1000, competitionId, seasonId);
+  if (!competitionId && !seasonId && (kind === "goals" || kind === "assists")) {
+    const { data } = await supabase.from("player_career").select(`player_id, ${kind}, player:players(id, name, slug, photo_url, club:clubs!players_club_id_fkey(${CLUB}))`).gt(kind, 0);
+    const map = new Map(rows.map((r) => [r.player.id, r]));
+    for (const c of (data ?? []) as unknown as ({ player_id: number; player: LeaderRow["player"] & { club: ClubRef | null } } & Record<string, number>)[]) {
+      const cur = map.get(c.player_id);
+      if (cur) cur.value += c[kind];
+      else map.set(c.player_id, { player: c.player, club: c.player.club, value: c[kind] });
+    }
+    return [...map.values()].sort((a, b) => b.value - a.value || a.player.name.localeCompare(b.player.name)).slice(0, limit);
+  }
+  return rows.slice(0, limit);
+}
+
+// Clean sheets: the goalkeeper picked for a finished match whose team conceded nothing
+async function getCleanSheets(limit: number, competitionId?: number, seasonId?: number) {
+  let q = supabase.from("matches")
+    .select(`home_score, away_score, home_keeper_id, away_keeper_id, season_id, season:seasons!inner(competition_id),
+      hk:players!home_keeper_id(id, name, slug, photo_url, club:clubs!players_club_id_fkey(${CLUB})),
+      ak:players!away_keeper_id(id, name, slug, photo_url, club:clubs!players_club_id_fkey(${CLUB}))`)
+    .eq("status", "finished");
+  if (competitionId) q = q.eq("season.competition_id", competitionId);
+  if (seasonId) q = q.eq("season_id", seasonId);
+  const { data, error } = await q;
+  if (error) fail(error);
+  type K = LeaderRow["player"] & { club: ClubRef | null };
+  const map = new Map<number, LeaderRow>();
+  const credit = (k: K | null) => {
+    if (!k) return;
+    const cur = map.get(k.id);
+    if (cur) cur.value++;
+    else map.set(k.id, { player: k, club: k.club, value: 1 });
+  };
+  for (const m of (data ?? []) as unknown as { home_score: number; away_score: number; hk: K | null; ak: K | null }[]) {
+    if (m.away_score === 0) credit(m.hk);
+    if (m.home_score === 0) credit(m.ak);
+  }
+  return [...map.values()].sort((a, b) => b.value - a.value || a.player.name.localeCompare(b.player.name)).slice(0, limit);
+}
+
+async function eventLeaders(kind: "goals" | "assists" | "yellow" | "red", limit = 20, competitionId?: number, seasonId?: number) {
   const types = kind === "goals" ? ["goal", "penalty"] : kind === "assists" ? ["goal", "penalty"] : [kind];
   const column = kind === "assists" ? "assist_player_id" : "player_id";
 
@@ -341,7 +387,7 @@ export async function getLeaders(kind: "goals" | "assists" | "yellow" | "red", l
   return [...counts.values()].sort((a, b) => b.value - a.value || a.player.name.localeCompare(b.player.name)).slice(0, limit);
 }
 
-export type StatLine = { key: string; label: string; apps: number; goals: number; assists: number; yellow: number; red: number };
+export type StatLine = { key: string; label: string; apps: number; goals: number; assists: number; yellow: number; red: number; clean_sheets: number };
 
 // A player's numbers split by competition (from match events on this site)
 export async function getPlayerStatsByCompetition(playerId: number) {
@@ -355,7 +401,7 @@ export async function getPlayerStatsByCompetition(playerId: number) {
   const groups = new Map<string, StatLine & { matches: Set<number>; order: number }>();
   for (const r of (data ?? []) as unknown as R[]) {
     const c = r.match.season.competition;
-    const g = groups.get(c.slug) ?? { key: c.slug, label: c.name, apps: 0, goals: 0, assists: 0, yellow: 0, red: 0, matches: new Set<number>(), order: c.sort_order };
+    const g = groups.get(c.slug) ?? { key: c.slug, label: c.name, apps: 0, goals: 0, assists: 0, yellow: 0, red: 0, clean_sheets: 0, matches: new Set<number>(), order: c.sort_order };
     g.matches.add(r.match_id);
     if (r.player_id === playerId) {
       if (r.type === "goal" || r.type === "penalty") g.goals++;
@@ -363,6 +409,20 @@ export async function getPlayerStatsByCompetition(playerId: number) {
       if (r.type === "red") g.red++;
     }
     if (r.assist_player_id === playerId) g.assists++;
+    groups.set(c.slug, g);
+  }
+
+  // Matches in goal: count as appearances, and clean sheets when the team conceded nothing
+  const { data: kept } = await supabase.from("matches")
+    .select("id, status, home_score, away_score, home_keeper_id, away_keeper_id, season:seasons!inner(competition:competitions!inner(slug, name, sort_order))")
+    .or(`home_keeper_id.eq.${playerId},away_keeper_id.eq.${playerId}`);
+  type KM = { id: number; status: string; home_score: number; away_score: number; home_keeper_id: number | null; season: { competition: { slug: string; name: string; sort_order: number } } };
+  for (const m of (kept ?? []) as unknown as KM[]) {
+    const c = m.season.competition;
+    const g = groups.get(c.slug) ?? { key: c.slug, label: c.name, apps: 0, goals: 0, assists: 0, yellow: 0, red: 0, clean_sheets: 0, matches: new Set<number>(), order: c.sort_order };
+    g.matches.add(m.id);
+    const conceded = m.home_keeper_id === playerId ? m.away_score : m.home_score;
+    if (m.status === "finished" && conceded === 0) g.clean_sheets++;
     groups.set(c.slug, g);
   }
   return [...groups.values()]
@@ -559,12 +619,37 @@ export async function getPlayersDirectory(opts: { teamIds?: number[]; position?:
 
 // Teams taking part in a competition's current season (from its fixtures and groups)
 export async function getCompetitionTeamIds(seasonId: number) {
-  const [m, g] = await Promise.all([
+  const [m, g, ct] = await Promise.all([
     supabase.from("matches").select("home_club_id, away_club_id").eq("season_id", seasonId),
+    supabase.from("competition_teams").select("team_id").eq("season_id", seasonId),
     supabase.from("group_teams").select("team_id, group:groups!inner(stage:stages!inner(season_id))").eq("group.stage.season_id", seasonId),
   ]);
   const ids = new Set<number>();
   for (const r of m.data ?? []) { ids.add(r.home_club_id); ids.add(r.away_club_id); }
   for (const r of g.data ?? []) ids.add(r.team_id as number);
+  for (const r of ct.data ?? []) ids.add(r.team_id as number);
   return [...ids];
+}
+
+
+// ---------- Homepage settings (chosen in Admin → Homepage) ----------
+export type HomepageSettings = {
+  table: { competition: string; block: string };
+  scorers: { competition: string; scope: "season" | "alltime" };
+};
+export async function getHomepageSettings(): Promise<HomepageSettings> {
+  const { data } = await supabase.from("site_settings").select("value").eq("key", "homepage").maybeSingle();
+  const v = (data?.value ?? {}) as Partial<HomepageSettings>;
+  return {
+    table: { competition: v.table?.competition ?? "", block: v.table?.block ?? "" },
+    scorers: { competition: v.scorers?.competition ?? "", scope: v.scorers?.scope ?? "season" },
+  };
+}
+
+// ---------- Clubs grouped by competition ----------
+export async function getClubsByCompetition() {
+  const comps = (await getCompetitions()).filter((c) => c.type !== "international");
+  const seasons = await Promise.all(comps.map((c) => getCurrentSeason(c.slug)));
+  const lists = await Promise.all(seasons.map((s) => (s ? getCompetitionTeamIds(s.id) : Promise.resolve([] as number[]))));
+  return comps.map((c, i) => ({ competition: c, teamIds: lists[i] }));
 }

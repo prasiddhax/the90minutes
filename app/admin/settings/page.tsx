@@ -6,6 +6,7 @@ import { slugify } from "@/lib/format";
 import { AdminTitle, Btn, Card, ImageUpload, Label, Pill, Toggle, useToast } from "@/components/admin/ui";
 import type { AComp, ASeason } from "@/lib/admin-types";
 import StageBuilder from "@/components/admin/StageBuilder";
+import SeasonTeams from "@/components/admin/SeasonTeams";
 
 const EMPTY: Omit<AComp, "id"> = { name: "", slug: "", short_name: "", type: "league", gender: "men", sort_order: 100, is_active: true, logo_url: null };
 
@@ -132,6 +133,10 @@ export default function CompetitionsAdmin() {
                 <Btn className="mt-3" onClick={addSeason}>+ Add season</Btn>
                 <p className="mt-2 text-xs text-ink-soft">New matches are added to the current season. Old seasons keep their results and tables.</p>
               </Card>
+            )}
+
+            {sel !== "new" && seasons.find((x) => x.is_current) && (
+              <SeasonTeams key={`t${seasons.find((x) => x.is_current)!.id}`} seasonId={seasons.find((x) => x.is_current)!.id} international={form.type === "international"} />
             )}
 
             {sel !== "new" && seasons.find((x) => x.is_current) && (

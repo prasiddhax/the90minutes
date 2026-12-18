@@ -8,7 +8,7 @@ import LiveNow from "@/components/LiveNow";
 import Crest from "@/components/Crest";
 import { NewsCardCompact, NewsCardLarge } from "@/components/NewsCard";
 import { AdSlot, Empty, Section, Skeleton } from "@/components/ui";
-import { getCountdowns, getCurrentSeason, getFeaturedArticle, getLatestArticles, getLeaders, getLiveMatches, getSeasonTables, getTodaysMatches, type MatchRow } from "@/lib/queries";
+import { getCountdowns, getCurrentSeason, getFeaturedArticle, getHomepageSettings, getLatestArticles, getLeaders, getLiveMatches, getSeasonTables, getTodaysMatches, type MatchRow } from "@/lib/queries";
 
 export default function Home() {
   return (
@@ -34,7 +34,7 @@ export default function Home() {
         </div>
 
         <aside>
-          <Section title="League table" link={{ href: "/table", label: "All tables" }}>
+          <Section title="Table" link={{ href: "/table", label: "All tables" }}>
             <Suspense fallback={<Skeleton height={480} />}>
               <MiniTable />
             </Suspense>
@@ -144,27 +144,38 @@ async function News() {
   );
 }
 
+// The table chosen in Admin → Homepage (competition + which table/group)
 async function MiniTable() {
   await connection();
-  const season = await getCurrentSeason();
+  const settings = await getHomepageSettings();
+  const season = await getCurrentSeason(settings.table.competition || undefined);
   if (!season) return null;
   const { blocks } = await getSeasonTables(season.id);
-  const first = blocks[0];
-  if (!first) return <Empty text="The table fills in after the first results." />;
+  const chosen = blocks.find((b) => b.title === settings.table.block) ?? blocks[0];
+  if (!chosen) return <Empty text="The table fills in after the first results." />;
   return (
     <>
-      <p className="-mt-1 mb-2 label-caps text-ink-soft">{season.competition.name} · {first.title !== season.competition.name ? `${first.title} · ` : ""}{season.name}</p>
-      <StandingsTable rows={first.rows} mode="compact" qualify={first.stage.qualify_count || 1} relegate={first.stage.relegate_count} />
+      <p className="-mt-1 mb-2 label-caps text-ink-soft">
+        {season.competition.name}{chosen.title !== season.competition.name ? ` · ${chosen.title}` : ""} · {season.name}
+      </p>
+      <StandingsTable rows={chosen.rows} mode="compact" qualify={chosen.stage.qualify_count || 1} relegate={chosen.stage.relegate_count} />
+      <a href={`/table?c=${season.competition.slug}`} className="mt-2 block text-right label-caps text-brand-dark">Full table →</a>
     </>
   );
 }
 
+// Top scorers chosen in Admin → Homepage (competition, this season or all-time)
 async function TopScorers() {
   await connection();
-  const season = await getCurrentSeason();
-  const leaders = await getLeaders("goals", 5, season?.competition.id, season?.id);
+  const { scorers } = await getHomepageSettings();
+  const season = scorers.competition ? await getCurrentSeason(scorers.competition) : null;
+  const allTime = scorers.scope === "alltime";
+  const leaders = await getLeaders("goals", 5, season?.competition.id, allTime ? undefined : season?.id);
+  const caption = `${season?.competition.name ?? "All competitions"} · ${allTime ? "All-time" : season?.name ?? "This season"}`;
   if (leaders.length === 0) return <Empty text="Goals will appear here after the first matches." />;
   return (
+    <>
+    <p className="-mt-1 mb-2 label-caps text-ink-soft">{caption}</p>
     <div className="overflow-hidden rounded-lg border border-line bg-surface">
       {leaders.map((l, i) => (
         <Link key={l.player.id} href={`/players/${l.player.slug}`} className="flex items-center gap-3 border-b border-line px-4 py-2.5 last:border-b-0 hover:bg-page">
@@ -178,5 +189,6 @@ async function TopScorers() {
         </Link>
       ))}
     </div>
+    </>
   );
 }

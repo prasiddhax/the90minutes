@@ -48,7 +48,8 @@ async function PlayerView({ params }: { params: Promise<{ slug: string }> }) {
   ];
 
   // All-time = everything recorded on this site + past numbers entered in the career history
-  const site = byComp.reduce((t, l) => ({ apps: t.apps + l.apps, goals: t.goals + l.goals, assists: t.assists + l.assists }), { apps: 0, goals: 0, assists: 0 });
+  const isKeeper = player.position === "Goalkeeper" || byComp.some((l) => l.clean_sheets > 0);
+  const site = byComp.reduce((t, l) => ({ apps: t.apps + l.apps, goals: t.goals + l.goals, assists: t.assists + l.assists, cs: t.cs + l.clean_sheets }), { apps: 0, goals: 0, assists: 0, cs: 0 });
   const past = career.reduce((t, c) => ({ apps: t.apps + c.apps, goals: t.goals + c.goals, assists: t.assists + c.assists }), { apps: 0, goals: 0, assists: 0 });
   const allTime = { apps: site.apps + past.apps, goals: site.goals + past.goals, assists: site.assists + past.assists };
 
@@ -103,8 +104,8 @@ async function PlayerView({ params }: { params: Promise<{ slug: string }> }) {
             )}
 
             <Section title="All-time">
-              <div className="grid grid-cols-3 gap-2">
-                {[["Apps", allTime.apps], ["Goals", allTime.goals], ["Assists", allTime.assists]].map(([k, v]) => (
+              <div className={`grid gap-2 ${isKeeper ? "grid-cols-4" : "grid-cols-3"}`}>
+                {[["Apps", allTime.apps], ["Goals", allTime.goals], ["Assists", allTime.assists], ...(isKeeper ? [["Clean sheets", site.cs]] : [])].map(([k, v]) => (
                   <div key={String(k)} className="rounded-lg border border-line bg-surface py-3 text-center">
                     <p className="font-display text-[40px] font-bold leading-none">{v}</p>
                     <p className="label-caps text-ink-soft">{k}</p>
@@ -115,7 +116,10 @@ async function PlayerView({ params }: { params: Promise<{ slug: string }> }) {
 
             <Section title="By competition">
               {byComp.length === 0 ? <Empty text="Stats appear once this player features in a match." /> : (
-                <StatTable rows={byComp.map((l) => [l.label, l.apps, l.goals, l.assists, l.yellow + l.red])} head={["Competition", "Apps", "Goals", "Ast", "Cards"]} />
+                <StatTable
+                  rows={byComp.map((l) => isKeeper ? [l.label, l.apps, l.clean_sheets, l.goals, l.yellow + l.red] : [l.label, l.apps, l.goals, l.assists, l.yellow + l.red])}
+                  head={isKeeper ? ["Competition", "Apps", "Clean sheets", "Goals", "Cards"] : ["Competition", "Apps", "Goals", "Ast", "Cards"]}
+                />
               )}
               <p className="mt-2 text-xs text-ink-soft">Apps counts matches where the player scored, assisted, was booked or substituted.</p>
             </Section>
