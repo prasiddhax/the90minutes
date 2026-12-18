@@ -16,7 +16,7 @@ export default function Header() {
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-2 md:px-6">
         <Link href="/" aria-label="The Ninety Minutes — home" className="shrink-0">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/logo-white.svg" alt="The Ninety Minutes" className="h-12 w-auto" />
+          <img src="/90min-02.svg" alt="The Ninety Minutes" className="h-12 w-auto" />
         </Link>
 
         {/* Desktop */}

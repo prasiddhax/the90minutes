@@ -8,7 +8,7 @@ export default function Footer() {
       <div className="mx-auto flex max-w-6xl flex-col gap-8 px-4 py-10 md:flex-row md:justify-between md:px-6">
         <div>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/logo-white.svg" alt={SITE.name} className="h-20 w-auto" />
+          <img src="/90min-02.svg" alt={SITE.name} className="h-20 w-auto" />
           <p className="mt-3 text-sm opacity-70">{SITE.tagline}</p>
           <a href={`mailto:${SITE.email}`} className="mt-1 block text-sm opacity-70 hover:opacity-100">{SITE.email}</a>
         </div>
