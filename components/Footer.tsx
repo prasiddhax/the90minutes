@@ -23,7 +23,7 @@ export default function Footer() {
           <Col title="Company" items={[["About", "/about"], ["Advertise", "/advertise"], ["Contact", "/contact"]]} />
         </div>
       </div>
-      <p className="border-t border-white/10 px-4 py-4 text-center text-xs uppercase tracking-wider opacity-60">
+      <p className="border-t border-white/10 px-4 py-4 text-center text-xs uppercase tracking-wider text-white/60">
         © <Year /> {SITE.name}. All rights reserved.
         <span className="mx-2">·</span>
         Developed by{" "}
