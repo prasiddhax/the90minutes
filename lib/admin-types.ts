@@ -1,7 +1,8 @@
 // Row shapes the admin screens work with
 export type AClub = { id: number; name: string; short_name: string | null; slug: string; crest_url: string | null; team_type: "club" | "national"; gender: string; country: string | null };
-export type AComp = { id: number; name: string; slug: string; short_name: string | null; type: string; gender: string; sort_order: number; is_active: boolean; logo_url: string | null };
-export type ASeason = { id: number; competition_id: number; name: string; slug: string; starts_at: string | null; is_current: boolean };
+export type AComp = { id: number; name: string; slug: string; short_name: string | null; type: string; gender: string; sort_order: number; is_active: boolean; logo_url: string | null;
+  hub_slug?: string | null; featured?: boolean; brand_color?: string | null; cover_url?: string | null; intro?: string | null };
+export type ASeason = { id: number; competition_id: number; name: string; slug: string; starts_at: string | null; is_current: boolean; champion_club_id?: number | null };
 export type AMatch = {
   id: number; season_id: number; round: number | null; kickoff_at: string; venue: string | null;
   status: "scheduled" | "live" | "halftime" | "finished" | "postponed"; minute: number | null;

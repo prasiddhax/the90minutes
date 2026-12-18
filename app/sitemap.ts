@@ -14,7 +14,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     supabase.from("articles").select("slug, published_at").eq("status", "published").order("published_at", { ascending: false }).limit(5000),
     supabase.from("clubs").select("slug, team_type, country"),
     supabase.from("players").select("slug").limit(5000),
-    supabase.from("competitions").select("slug, type").eq("is_active", true),
+    supabase.from("competitions").select("*").eq("is_active", true),
     supabase.from("matches").select("id, slug, kickoff_at").order("kickoff_at", { ascending: false }).limit(5000),
   ]);
 
@@ -38,7 +38,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   return [
     ...fixed,
     ...(articles.data ?? []).map((a) => ({ url: u(`/news/${a.slug}`), lastModified: a.published_at ? new Date(a.published_at) : now, changeFrequency: "weekly" as const, priority: 0.8 })),
-    ...(comps.data ?? []).filter((c) => c.type !== "international").map((c) => ({ url: u(`/competitions/${c.slug}`), changeFrequency: "daily" as const, priority: 0.7 })),
+    ...(comps.data ?? []).map((c) => ({ url: u(c.hub_slug ? `/${c.hub_slug}` : `/competitions/${c.slug}`), changeFrequency: "daily" as const, priority: 0.7 })),
     ...(clubs.data ?? []).filter((c) => c.team_type === "club" && c.country === "Nepal").map((c) => ({ url: u(`/clubs/${c.slug}`), changeFrequency: "weekly" as const, priority: 0.6 })),
     ...(players.data ?? []).map((p) => ({ url: u(`/players/${p.slug}`), changeFrequency: "weekly" as const, priority: 0.5 })),
     ...(matches.data ?? []).map((m) => ({ url: u(`/match/${m.slug ?? m.id}`), lastModified: new Date(m.kickoff_at), changeFrequency: "daily" as const, priority: 0.6 })),

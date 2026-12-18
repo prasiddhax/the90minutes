@@ -13,7 +13,10 @@ export type Competition = {
   id: number; name: string; slug: string; short_name: string | null;
   type: "league" | "cup" | "international"; gender: "men" | "women";
   logo_url: string | null; sort_order: number; is_active: boolean;
+  hub_slug?: string | null; featured?: boolean; brand_color?: string | null; cover_url?: string | null; intro?: string | null;
 };
+// Where a competition lives: its hub (/nfl) or the plain page
+export const compHref = (c: { slug: string; hub_slug?: string | null }) => (c.hub_slug ? `/${c.hub_slug}` : `/competitions/${c.slug}`);
 
 export type MatchRow = {
   id: number;
@@ -178,14 +181,14 @@ export async function getCurrentSeason(competitionSlug?: string) {
 }
 
 export async function getCompetitions(onlyActive = true) {
-  let q = supabase.from("competitions").select(COMP).order("sort_order").order("name");
+  let q = supabase.from("competitions").select("*").order("sort_order").order("name");
   if (onlyActive) q = q.eq("is_active", true);
   const { data } = await q;
   return (data ?? []) as Competition[];
 }
 
 export async function getCompetition(slug: string) {
-  const { data } = await supabase.from("competitions").select(COMP).eq("slug", slug).maybeSingle();
+  const { data } = await supabase.from("competitions").select("*").eq("slug", slug).maybeSingle();
   return data as Competition | null;
 }
 

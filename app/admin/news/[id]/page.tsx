@@ -12,9 +12,9 @@ const CATEGORIES = ["Match report", "News", "Transfers", "Preview", "Analysis", 
 type Draft = {
   title: string; slug: string; standfirst: string; body: string; category: string;
   cover_url: string | null; cover_credit: string; youtube_url: string;
-  status: "draft" | "published"; featured: boolean; published_at: string | null;
+  status: "draft" | "published"; featured: boolean; published_at: string | null; competition_id: number | string | null;
 };
-const EMPTY: Draft = { title: "", slug: "", standfirst: "", body: "", category: "News", cover_url: null, cover_credit: "", youtube_url: "", status: "draft", featured: false, published_at: null };
+const EMPTY: Draft = { title: "", slug: "", standfirst: "", body: "", category: "News", cover_url: null, cover_credit: "", youtube_url: "", status: "draft", featured: false, published_at: null, competition_id: "" };
 
 export default function ArticleEditor() {
   const { id } = useParams<{ id: string }>();
@@ -22,6 +22,8 @@ export default function ArticleEditor() {
   const router = useRouter();
   const toast = useToast();
   const [a, setA] = useState<Draft>(EMPTY);
+  const [comps, setComps] = useState<{ id: number; name: string }[]>([]);
+  useEffect(() => { supabase.from("competitions").select("id, name").order("sort_order").then(({ data }) => setComps(data ?? [])); }, []);
   const [slugTouched, setSlugTouched] = useState(!isNew);
   const [saving, setSaving] = useState(false);
 
@@ -48,6 +50,7 @@ export default function ArticleEditor() {
       cover_credit: a.cover_credit || null,
       youtube_url: a.youtube_url || null,
       featured: a.featured,
+      competition_id: a.competition_id ? Number(a.competition_id) : null,
       status,
       published_at: status === "published" ? a.published_at ?? new Date().toISOString() : a.published_at,
     };
@@ -113,6 +116,12 @@ export default function ArticleEditor() {
               <Label label="Category">
                 <input className="field" list="cats" value={a.category} onChange={(e) => set("category", e.target.value)} />
                 <datalist id="cats">{CATEGORIES.map((c) => <option key={c} value={c} />)}</datalist>
+              </Label>
+              <Label label="Competition" hint="Shows this story on that competition's hub page">
+                <select className="field" value={a.competition_id ?? ""} onChange={(e) => set("competition_id", e.target.value)}>
+                  <option value="">— None —</option>
+                  {comps.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </select>
               </Label>
               <Toggle label="Top story on homepage" value={a.featured} onChange={(v) => set("featured", v)} />
               {a.status === "published" && <Btn className="w-full" onClick={() => save(false)}>Unpublish</Btn>}

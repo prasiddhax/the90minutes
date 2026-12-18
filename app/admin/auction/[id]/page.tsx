@@ -7,7 +7,7 @@ import { lakhToRs, npr, rsToLakh } from "@/lib/auction";
 import { AdminTitle, Btn, Card, ImageUpload, Label, Pill, Toggle, fromLocalInput, toLocalInput, useToast } from "@/components/admin/ui";
 
 type Club = { id: number; name: string; crest_url: string | null };
-type Auction = { id: number; name: string; slug: string; status: "upcoming" | "live" | "done"; starts_at: string | null; purse: number; max_squad: number; current_lot_id: number | null; is_active: boolean };
+type Auction = { id: number; name: string; slug: string; status: "upcoming" | "live" | "done"; starts_at: string | null; purse: number; max_squad: number; current_lot_id: number | null; is_active: boolean; competition_id?: number | null };
 type Lot = { id: number; player_id: number | null; name: string; position: string | null; photo_url: string | null; from_club: string | null; base_price: number; status: "pending" | "sold" | "unsold"; club_id: number | null; price: number | null; sold_at: string | null; featured: boolean; sort_order: number };
 type PlayerOpt = { id: number; name: string; position: string | null; photo_url: string | null; club: { name: string } | null };
 
@@ -23,7 +23,8 @@ export default function AuctionDesk({ params }: { params: Promise<{ id: string }
   const [allClubs, setAllClubs] = useState<Club[]>([]);
   const [inAuction, setInAuction] = useState<Set<number>>(new Set());
   const [players, setPlayers] = useState<PlayerOpt[]>([]);
-  const [settings, setSettings] = useState({ name: "", starts: "", purse: "", squad: "" });
+  const [settings, setSettings] = useState({ name: "", starts: "", purse: "", squad: "", comp: "" });
+  const [comps, setComps] = useState<{ id: number; name: string }[]>([]);
   const [lotForm, setLotForm] = useState(EMPTY_LOT);
   const [bulk, setBulk] = useState("");
   const [sale, setSale] = useState({ club: 0, price: "" });
@@ -39,7 +40,7 @@ export default function AuctionDesk({ params }: { params: Promise<{ id: string }
     if (au.data) {
       const x = au.data as Auction;
       setA(x);
-      setSettings({ name: x.name, starts: toLocalInput(x.starts_at), purse: rsToLakh(x.purse || null), squad: x.max_squad ? String(x.max_squad) : "" });
+      setSettings({ name: x.name, starts: toLocalInput(x.starts_at), purse: rsToLakh(x.purse || null), squad: x.max_squad ? String(x.max_squad) : "", comp: x.competition_id ? String(x.competition_id) : "" });
     }
     setLots((lo.data ?? []) as Lot[]);
     setInAuction(new Set((ac.data ?? []).map((r) => r.club_id as number)));
@@ -47,6 +48,7 @@ export default function AuctionDesk({ params }: { params: Promise<{ id: string }
 
   useEffect(() => {
     load();
+    supabase.from("competitions").select("id, name").order("sort_order").then(({ data }) => setComps(data ?? []));
     supabase.from("clubs").select("id, name, crest_url").eq("team_type", "club").order("name").then(({ data }) => setAllClubs((data ?? []) as Club[]));
     supabase.from("players").select("id, name, position, photo_url, club:clubs!players_club_id_fkey(name)").order("name").limit(2000).then(({ data }) => setPlayers((data ?? []) as unknown as PlayerOpt[]));
   }, [load]);
@@ -66,7 +68,7 @@ export default function AuctionDesk({ params }: { params: Promise<{ id: string }
 
   async function saveSettings(e: React.FormEvent) {
     e.preventDefault();
-    await updateAuction({ name: settings.name.trim(), starts_at: fromLocalInput(settings.starts), purse: settings.purse ? lakhToRs(settings.purse) : 0, max_squad: Number(settings.squad) || 0 }, "Settings saved");
+    await updateAuction({ name: settings.name.trim(), starts_at: fromLocalInput(settings.starts), purse: settings.purse ? lakhToRs(settings.purse) : 0, max_squad: Number(settings.squad) || 0, ...(settings.comp || a?.competition_id !== undefined ? { competition_id: settings.comp ? Number(settings.comp) : null } : {}) }, "Settings saved");
   }
 
   async function toggleClub(cid: number, on: boolean) {
@@ -298,6 +300,12 @@ export default function AuctionDesk({ params }: { params: Promise<{ id: string }
                 <Label label="Purse per club (lakh)"><input className="field" inputMode="decimal" value={settings.purse} onChange={(e) => setSettings({ ...settings, purse: e.target.value.replace(/[^0-9.]/g, "") })} placeholder="No limit" /></Label>
                 <Label label="Max players"><input className="field" inputMode="numeric" value={settings.squad} onChange={(e) => setSettings({ ...settings, squad: e.target.value.replace(/\D/g, "") })} placeholder="No limit" /></Label>
               </div>
+              <Label label="Competition" hint="The auction shows on that competition's hub page">
+                <select className="field" value={settings.comp} onChange={(e) => setSettings({ ...settings, comp: e.target.value })}>
+                  <option value="">— None —</option>
+                  {comps.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </select>
+              </Label>
               <Btn kind="dark" className="w-full">Save settings</Btn>
             </form>
             <p className="mt-5 mb-2 label-caps text-ink-soft">Clubs taking part</p>

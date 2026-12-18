@@ -8,7 +8,8 @@ import LiveNow from "@/components/LiveNow";
 import Crest from "@/components/Crest";
 import { NewsCardCompact, NewsCardLarge } from "@/components/NewsCard";
 import { AdSlot, Empty, Section, Skeleton } from "@/components/ui";
-import { getCountdowns, getCurrentSeason, getFeaturedArticle, getHomepageSettings, getLatestArticles, getLeaders, getLiveMatches, getSeasonTables, getTodaysMatches, type MatchRow } from "@/lib/queries";
+import { getFeaturedCompetitions } from "@/lib/hub";
+import { compHref, getCountdowns, getCurrentSeason, getFeaturedArticle, getHomepageSettings, getLatestArticles, getLeaders, getLiveMatches, getSeasonTables, getTodaysMatches, type MatchRow } from "@/lib/queries";
 
 export default function Home() {
   return (
@@ -18,6 +19,9 @@ export default function Home() {
       </Suspense>
       <Suspense fallback={null}>
         <SeasonCountdown />
+      </Suspense>
+      <Suspense fallback={null}>
+        <FeaturedHubs />
       </Suspense>
 
       <div className="mx-auto max-w-6xl px-4 md:grid md:grid-cols-[1fr_380px] md:gap-10 md:px-6">
@@ -190,5 +194,30 @@ async function TopScorers() {
       ))}
     </div>
     </>
+  );
+}
+
+// Competitions switched to "Featured" in Admin → Competitions
+async function FeaturedHubs() {
+  await connection();
+  const list = await getFeaturedCompetitions();
+  if (!list.length) return null;
+  return (
+    <div className="mx-auto mt-4 grid max-w-6xl gap-3 px-4 md:grid-cols-2 md:px-6">
+      {list.slice(0, 2).map((c) => (
+        <Link key={c.id} href={compHref(c)} className="group relative flex items-center gap-4 overflow-hidden rounded-xl px-5 py-4 text-white" style={{ background: c.brand_color || "#111111" }}>
+          {c.cover_url && <span aria-hidden className="absolute inset-0 bg-cover bg-center opacity-30 transition group-hover:opacity-40" style={{ backgroundImage: `url(${c.cover_url})` }} />}
+          {c.logo_url && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={c.logo_url} alt="" className="relative h-12 w-12 object-contain" />
+          )}
+          <span className="relative flex-1">
+            <span className="block label-caps opacity-80">Everything on</span>
+            <span className="block font-display text-2xl font-bold uppercase leading-tight">{c.name}</span>
+          </span>
+          <span className="relative label-caps">Open →</span>
+        </Link>
+      ))}
+    </div>
   );
 }

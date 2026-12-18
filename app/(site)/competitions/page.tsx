@@ -34,7 +34,7 @@ async function List() {
           <h2 className="mb-3 font-display text-[28px] font-semibold uppercase">{title}</h2>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {list.map((c) => (
-              <Link key={c.id} href={c.type === "international" ? `/nepal/${c.gender}` : `/competitions/${c.slug}`}
+              <Link key={c.id} href={c.hub_slug ? `/${c.hub_slug}` : c.type === "international" ? `/nepal/${c.gender}` : `/competitions/${c.slug}`}
                 className="flex items-center gap-4 rounded-lg border border-line bg-surface p-4 transition hover:border-ink-soft">
                 <span className="grid size-12 shrink-0 place-items-center rounded-lg bg-page bg-contain bg-center bg-no-repeat font-display text-lg font-bold text-brand-dark"
                   style={c.logo_url ? { backgroundImage: `url(${c.logo_url})` } : undefined}>

@@ -2,7 +2,8 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { connection } from "next/server";
 import MobileMenu from "@/components/MobileMenu";
-import { getCompetitions } from "@/lib/queries";
+import { compHref, getCompetitions } from "@/lib/queries";
+import { getFeaturedCompetitions } from "@/lib/hub";
 
 const NEPAL = [
   { href: "/nepal/men", label: "Nepal men" },
@@ -20,6 +21,7 @@ export default function Header() {
 
         {/* Desktop */}
         <nav className="hidden items-center gap-6 label-caps lg:flex">
+          <Suspense fallback={null}><FeaturedLinks /></Suspense>
           <NavLink href="/news">News</NavLink>
           <NavLink href="/fixtures">Fixtures</NavLink>
           <NavLink href="/table">Tables</NavLink>
@@ -40,6 +42,7 @@ export default function Header() {
 
         {/* Mobile */}
         <div className="flex items-center gap-4 lg:hidden">
+          <Suspense fallback={null}><FeaturedLinks mobile /></Suspense>
           <SearchIcon />
           <Suspense fallback={<span className="w-6" />}>
             <MobileMenu
@@ -64,11 +67,26 @@ async function CompetitionLinks({ mobile = false }: { mobile?: boolean }) {
     <>
       {comps.map((c) =>
         mobile ? (
-          <Link key={c.id} href={`/competitions/${c.slug}`} className="block py-2 pl-3 text-lg opacity-90">{c.name}</Link>
+          <Link key={c.id} href={compHref(c)} className="block py-2 pl-3 text-lg opacity-90">{c.name}</Link>
         ) : (
-          <DropItem key={c.id} href={`/competitions/${c.slug}`}>{c.name}</DropItem>
+          <DropItem key={c.id} href={compHref(c)}>{c.name}</DropItem>
         )
       )}
+    </>
+  );
+}
+
+// Competitions switched to "Featured" in Admin get a highlighted button
+async function FeaturedLinks({ mobile = false }: { mobile?: boolean }) {
+  await connection();
+  const list = await getFeaturedCompetitions();
+  return (
+    <>
+      {list.slice(0, mobile ? 1 : 2).map((c) => (
+        <Link key={c.id} href={compHref(c)} className="rounded bg-white px-2.5 py-1 font-display font-bold uppercase tracking-wide text-brand transition hover:bg-ink hover:text-white">
+          {c.short_name ?? c.name}
+        </Link>
+      ))}
     </>
   );
 }

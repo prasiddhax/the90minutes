@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { connection } from "next/server";
 import LiveRefresh from "@/components/LiveRefresh";
 import SeasonTables from "@/components/views/SeasonTables";
@@ -35,6 +35,8 @@ async function View({ params, searchParams }: Props) {
   const { slug } = await params;
   const { tab = "fixtures" } = await searchParams;
   await connection();
+  const hubComp = await getCompetition(slug);
+  if (hubComp?.hub_slug) permanentRedirect(`/${hubComp.hub_slug}${tab && tab !== "fixtures" ? `?tab=${tab}` : "?tab=fixtures"}`);
   const season = await getCurrentSeason(slug);
   if (!season) notFound();
   const comp = season.competition;
