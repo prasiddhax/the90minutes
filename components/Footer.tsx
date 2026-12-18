@@ -27,7 +27,7 @@ export default function Footer() {
         © <Year /> {SITE.name}. All rights reserved.
         <span className="mx-2">·</span>
         Developed by{" "}
-        <a href="https://www.griffitystudios.com/" target="_blank" rel="noopener" className="underline-offset-2 hover:underline hover:opacity-100">Griffity Studios</a>
+        <a href="https://www.griffitystudios.com/" target="_blank" rel="noopener" className="font-semibold text-[#dba039] underline-offset-2 hover:underline">Griffity Studios</a>
       </p>
     </footer>
   );
