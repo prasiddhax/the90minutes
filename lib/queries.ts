@@ -1,5 +1,10 @@
 import { supabase } from "@/lib/supabase";
 
+// Turns a database error into a readable message (shown on screen and in the terminal)
+function fail(error: { message: string; hint?: string | null; details?: string | null }): never {
+  throw new Error(`Database: ${error.message}${error.hint ? ` — ${error.hint}` : ""}${error.details ? ` (${error.details})` : ""}`);
+}
+
 // ---------- Types (like C++ structs for each table) ----------
 
 export type ClubRef = { id: number; name: string; slug: string; crest_url: string | null; team_type?: "club" | "national" };
@@ -162,7 +167,7 @@ export async function getCompetition(slug: string) {
 // Every live match right now, any competition — Nepal national teams first
 export async function getLiveMatches() {
   const { data, error } = await supabase.from("matches").select(MATCH_FIELDS).in("status", ["live", "halftime"]).order("kickoff_at");
-  if (error) throw error;
+  if (error) fail(error);
   const rows = (data ?? []) as unknown as MatchRow[];
   const national = (m: MatchRow) => (m.home.team_type === "national" || m.away.team_type === "national" ? 0 : 1);
   return rows.sort((a, b) => national(a) - national(b));
@@ -184,7 +189,7 @@ export async function getTodaysMatches() {
     .gte("kickoff_at", new Date(now - 24 * 3600_000).toISOString())
     .lte("kickoff_at", new Date(now + 48 * 3600_000).toISOString())
     .order("kickoff_at");
-  if (error) throw error;
+  if (error) fail(error);
   return (data ?? []) as unknown as MatchRow[];
 }
 
@@ -195,7 +200,7 @@ export async function getFirstMatch(seasonId: number) {
 
 export async function getSeasonMatches(seasonId: number) {
   const { data, error } = await supabase.from("matches").select(MATCH_FIELDS).eq("season_id", seasonId).order("kickoff_at");
-  if (error) throw error;
+  if (error) fail(error);
   return (data ?? []) as unknown as MatchRow[];
 }
 
@@ -213,7 +218,7 @@ export async function getMatchEvents(matchId: number) {
     .eq("match_id", matchId)
     .order("minute", { ascending: false })
     .order("id", { ascending: false });
-  if (error) throw error;
+  if (error) fail(error);
   return (data ?? []) as unknown as EventRow[];
 }
 
@@ -253,7 +258,7 @@ export async function getStandings(seasonId: number) {
     teamMap.set(m.away.id, m.away);
   }
   const clubs = { data: [...teamMap.values()] };
-  if (standings.error) throw standings.error;
+  if (standings.error) fail(standings.error);
 
   const rows = ((standings.data ?? []) as StandingRow[]).map((r) => ({
     ...r,
@@ -301,7 +306,7 @@ export async function getLeaders(kind: "goals" | "assists" | "yellow" | "red", l
   if (competitionId) q = q.eq("match.season.competition_id", competitionId);
   if (seasonId) q = q.eq("match.season_id", seasonId);
   const { data, error } = await q;
-  if (error) throw error;
+  if (error) fail(error);
 
   const counts = new Map<number, LeaderRow>();
   for (const row of (data ?? []) as unknown as { player: LeaderRow["player"] & { club: ClubRef | null } }[]) {
@@ -375,7 +380,7 @@ export async function getLatestArticles(limit = 4, category?: string) {
   let q = supabase.from("articles").select(ARTICLE_LIST).eq("status", "published").order("published_at", { ascending: false }).limit(limit);
   if (category) q = q.eq("category", category);
   const { data, error } = await q;
-  if (error) throw error;
+  if (error) fail(error);
   return (data ?? []) as ArticleRow[];
 }
 
@@ -399,7 +404,7 @@ export async function getCategories() {
 
 export async function getClubs() {
   const { data, error } = await supabase.from("clubs").select("*").eq("team_type", "club").eq("country", "Nepal").order("name");
-  if (error) throw error;
+  if (error) fail(error);
   return (data ?? []) as Club[];
 }
 
@@ -438,6 +443,6 @@ export async function search(term: string) {
 export async function getMatchesBetween(fromMs: number, toMs: number) {
   const { data, error } = await supabase.from("matches").select(MATCH_FIELDS)
     .gte("kickoff_at", new Date(fromMs).toISOString()).lte("kickoff_at", new Date(toMs).toISOString()).order("kickoff_at");
-  if (error) throw error;
+  if (error) fail(error);
   return (data ?? []) as unknown as MatchRow[];
 }
