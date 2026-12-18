@@ -25,6 +25,9 @@ export default function Footer() {
       </div>
       <p className="border-t border-white/10 px-4 py-4 text-center text-xs uppercase tracking-wider opacity-60">
         © <Year /> {SITE.name}. All rights reserved.
+        <span className="mx-2">·</span>
+        Developed by{" "}
+        <a href="https://www.griffitystudios.com/" target="_blank" rel="noopener" className="underline-offset-2 hover:underline hover:opacity-100">Griffity Studios</a>
       </p>
     </footer>
   );
