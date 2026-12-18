@@ -9,6 +9,26 @@ import { NewsCardCompact } from "@/components/NewsCard";
 import { AdSlot, Section, Skeleton } from "@/components/ui";
 import { getArticle, getLatestArticles } from "@/lib/queries";
 import { formatDate } from "@/lib/format";
+import type { Metadata } from "next";
+import { SITE, jsonLd } from "@/lib/site";
+
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  const { slug } = await params;
+  const a = await getArticle(slug);
+  if (!a) return { title: "Story not found", robots: { index: false } };
+  const description = a.standfirst ?? a.body?.slice(0, 160) ?? SITE.description;
+  return {
+    title: a.title,
+    description,
+    alternates: { canonical: `/news/${a.slug}` },
+    openGraph: {
+      type: "article", title: a.title, description, url: `/news/${a.slug}`,
+      publishedTime: a.published_at ?? undefined, section: a.category,
+      ...(a.cover_url ? { images: [{ url: a.cover_url, width: 1600, height: 900, alt: a.title }] } : {}),
+    },
+    twitter: { card: "summary_large_image", title: a.title, description, ...(a.cover_url ? { images: [a.cover_url] } : {}) },
+  };
+}
 
 export default function ArticlePage({ params }: { params: Promise<{ slug: string }> }) {
   return (
@@ -30,11 +50,19 @@ async function ArticleView({ params }: { params: Promise<{ slug: string }> }) {
   return (
     <div className="md:grid md:grid-cols-[1fr_340px] md:gap-12">
       <article className="pt-6">
-        <title>{`${article.title} — The 90 Minutes`}</title>
+        <script type="application/ld+json" dangerouslySetInnerHTML={jsonLd({
+          "@context": "https://schema.org", "@type": "NewsArticle",
+          headline: article.title, description: article.standfirst ?? undefined,
+          image: article.cover_url ? [article.cover_url] : [`${SITE.url}/opengraph-image.png`],
+          datePublished: article.published_at, articleSection: article.category,
+          author: { "@type": "Organization", name: SITE.name, url: SITE.url },
+          publisher: { "@type": "Organization", name: SITE.name, logo: { "@type": "ImageObject", url: `${SITE.url}/icon.png` } },
+          mainEntityOfPage: `${SITE.url}/news/${article.slug}`,
+        })} />
         <Link href={`/news?category=${encodeURIComponent(article.category)}`} className="label-caps text-brand-dark">{article.category}</Link>
         <h1 className="mt-2 font-display text-[36px] font-bold uppercase leading-[1.05] md:text-[56px]">{article.title}</h1>
         {article.standfirst && <p className="mt-3 text-lg text-ink-soft md:text-xl">{article.standfirst}</p>}
-        {article.published_at && <p className="mt-3 text-sm text-ink-soft">The 90 Minutes · {formatDate(article.published_at)}</p>}
+        {article.published_at && <p className="mt-3 text-sm text-ink-soft">{SITE.name} · <time dateTime={article.published_at}>{formatDate(article.published_at)}</time></p>}
 
         {article.cover_url && (
           <figure className="mt-6">

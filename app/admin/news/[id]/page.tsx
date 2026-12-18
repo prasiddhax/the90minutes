@@ -120,7 +120,7 @@ export default function ArticleEditor() {
           </Card>
           <Card title="Media">
             <div className="space-y-4">
-              <ImageUpload label="Cover photo" value={a.cover_url} onChange={(v) => set("cover_url", v)} folder="articles" />
+              <ImageUpload label="Cover photo" guide={{ size: "1600 × 900 px", ratio: "16:9 landscape", format: "JPG", weight: "2 MB", tip: "Keep faces and the ball away from the edges — the photo is cropped on phones. Shrunk automatically on upload." }} value={a.cover_url} onChange={(v) => set("cover_url", v)} folder="articles" />
               <Label label="Photo credit"><input className="field" value={a.cover_credit} onChange={(e) => set("cover_credit", e.target.value)} placeholder="Photo: Name" /></Label>
               <Label label="Video (YouTube link, optional)"><input className="field" value={a.youtube_url} onChange={(e) => set("youtube_url", e.target.value)} /></Label>
             </div>

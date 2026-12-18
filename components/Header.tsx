@@ -13,9 +13,9 @@ export default function Header() {
   return (
     <header className="sticky top-0 z-30 bg-brand text-white">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-2 md:px-6">
-        <Link href="/" aria-label="The 90 Minutes — home" className="shrink-0">
+        <Link href="/" aria-label="The Ninety Minutes — home" className="shrink-0">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/logo-white.svg" alt="The 90 Minutes" className="h-12 w-auto" />
+          <img src="/logo-white.svg" alt="The Ninety Minutes" className="h-12 w-auto" />
         </Link>
 
         {/* Desktop */}

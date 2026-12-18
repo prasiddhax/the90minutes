@@ -61,8 +61,9 @@ export function Toggle({ label, value, onChange }: { label: string; value: boole
 }
 
 // Image picker that uploads straight to Supabase Storage
-export function ImageUpload({ label, value, onChange, folder, keepPng = false, maxSize, round = false }: {
+export function ImageUpload({ label, value, onChange, folder, keepPng = false, maxSize, round = false, guide }: {
   label: string;
+  guide?: { size: string; ratio: string; format: string; weight: string; tip?: string };
   value: string | null;
   onChange: (url: string | null) => void;
   folder: string;
@@ -99,12 +100,19 @@ export function ImageUpload({ label, value, onChange, folder, keepPng = false, m
         {!value && (
           <span className="px-4">
             <span className="block font-display text-lg font-semibold">{busy ? "Uploading…" : "Drop image or click to upload"}</span>
-            <span className="text-xs text-ink-soft">JPG, PNG or SVG</span>
+            <span className="text-xs text-ink-soft">Drag a photo here or click to choose</span>
           </span>
         )}
         {value && busy && <span className="rounded bg-white/90 px-2 py-1 text-sm">Uploading…</span>}
       </div>
       <input ref={input} type="file" accept="image/*" hidden onChange={(e) => pick(e.target.files?.[0])} />
+      {guide && (
+        <div className="rounded-md bg-page p-3 text-xs leading-5 text-ink-soft">
+          <p><b className="text-ink">Best size:</b> {guide.size} ({guide.ratio})</p>
+          <p><b className="text-ink">Format:</b> {guide.format} · <b className="text-ink">Max:</b> {guide.weight}</p>
+          {guide.tip && <p className="mt-1">{guide.tip}</p>}
+        </div>
+      )}
       {value && <button type="button" onClick={() => onChange(null)} className="text-xs text-brand-dark underline">Remove image</button>}
       {error && <p className="text-sm text-brand-dark">{error}</p>}
     </div>

@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import type { Metadata } from "next";
 import { connection } from "next/server";
 import Crest from "@/components/Crest";
 import MatchCard from "@/components/MatchCard";
@@ -10,6 +11,16 @@ import { Chips, Empty, Section, Skeleton } from "@/components/ui";
 import { getClubMatches, getLatestArticles, getNationalTeam, getSquad } from "@/lib/queries";
 
 const POSITIONS = ["Goalkeeper", "Defender", "Midfielder", "Forward"];
+
+export async function generateMetadata({ params }: { params: Promise<{ team: string }> }): Promise<Metadata> {
+  const { team } = await params;
+  const name = team === "women" ? "Nepal women's national football team" : "Nepal national football team";
+  return {
+    title: `${name} — fixtures, results & squad`,
+    description: `${name}: upcoming fixtures, live scores, results, the latest squad and news.`,
+    alternates: { canonical: `/nepal/${team}` },
+  };
+}
 
 // /nepal/men and /nepal/women
 export default function NepalPage({ params }: { params: Promise<{ team: string }> }) {
@@ -41,7 +52,6 @@ async function View({ params }: { params: Promise<{ team: string }> }) {
 
   return (
     <>
-      <title>{`${title} — The 90 Minutes`}</title>
       <LiveRefresh />
       <section className="bg-ink px-4 py-10 text-white">
         <div className="mx-auto flex max-w-6xl flex-col items-center gap-3 text-center md:px-6">

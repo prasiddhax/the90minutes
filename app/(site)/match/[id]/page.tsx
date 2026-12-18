@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import type { Metadata } from "next";
+import { jsonLd } from "@/lib/site";
 import Crest from "@/components/Crest";
 import Countdown from "@/components/Countdown";
 import LiveRefresh from "@/components/LiveRefresh";
@@ -14,7 +15,17 @@ import { Empty, Section, Skeleton } from "@/components/ui";
 import { getHeadToHead, getMatch, getMatchEvents, type EventRow, type MatchRow } from "@/lib/queries";
 import { cardStatus, EVENT_LABEL, formatDay, formatKickoff, formatMonth } from "@/lib/format";
 
-export const metadata: Metadata = { title: "Match centre" };
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const { id } = await params;
+  const m = Number.isInteger(Number(id)) ? await getMatch(Number(id)) : null;
+  if (!m) return { title: "Match not found", robots: { index: false } };
+  const played = m.status === "finished" || m.status === "live" || m.status === "halftime";
+  const title = played
+    ? `${m.home.name} ${m.home_score}–${m.away_score} ${m.away.name}`
+    : `${m.home.name} vs ${m.away.name}`;
+  const description = `${title} · ${m.season.competition.name}${m.round ? ` round ${m.round}` : ""} · ${formatDay(m.kickoff_at)}. Live score, goals, timeline and stats.`;
+  return { title: `${title} — ${m.season.competition.short_name ?? m.season.competition.name}`, description, alternates: { canonical: `/match/${m.id}` }, openGraph: { title, description, url: `/match/${m.id}` } };
+}
 
 export default function MatchPage({ params }: { params: Promise<{ id: string }> }) {
   return (
@@ -42,6 +53,15 @@ async function MatchCentre({ params }: { params: Promise<{ id: string }> }) {
   return (
     <>
       <LiveRefresh matchId={matchId} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={jsonLd({
+        "@context": "https://schema.org", "@type": "SportsEvent", sport: "Soccer",
+        name: `${match.home.name} vs ${match.away.name}`, startDate: match.kickoff_at,
+        eventStatus: match.status === "postponed" ? "https://schema.org/EventPostponed" : "https://schema.org/EventScheduled",
+        location: { "@type": "Place", name: match.venue ?? "Nepal", address: "Nepal" },
+        homeTeam: { "@type": "SportsTeam", name: match.home.name }, awayTeam: { "@type": "SportsTeam", name: match.away.name },
+        superEvent: { "@type": "SportsEvent", name: match.season.competition.name },
+        organizer: { "@type": "Organization", name: match.season.competition.name },
+      })} />
 
       {/* ---------- Score hero ---------- */}
       <section className="bg-ink px-4 py-8 text-white">

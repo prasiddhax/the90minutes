@@ -207,7 +207,7 @@ function PlayerEditor() {
           </div>
         </Card>
         <Card title="Photo">
-          <ImageUpload label="Portrait photo" value={p.photo_url} onChange={(v) => set("photo_url", v)} folder="players" maxSize={800} />
+          <ImageUpload label="Portrait photo" guide={{ size: "800 × 1000 px", ratio: "4:5 portrait", format: "JPG or PNG (cut-out PNG looks best)", weight: "2 MB", tip: "Head and shoulders, face centred, plain background." }} value={p.photo_url} onChange={(v) => set("photo_url", v)} folder="players" maxSize={1000} />
         </Card>
       </form>
       {toast.node}

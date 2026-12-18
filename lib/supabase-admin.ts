@@ -8,13 +8,21 @@ export function adminClient() {
   return createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, key, { auth: { persistSession: false, autoRefreshToken: false } });
 }
 
-// Checks the request comes from a logged-in OWNER. Returns their user id, or null.
-export async function requireOwner(req: Request) {
+// Checks the request comes from a logged-in OWNER.
+// Reads the role AS THAT PERSON (their own login), so it works with normal security rules.
+export async function requireOwner(req: Request): Promise<{ id: string } | { error: string }> {
   const token = req.headers.get("authorization")?.replace(/^Bearer /, "");
-  if (!token) return null;
-  const db = adminClient();
-  const { data: { user } } = await db.auth.getUser(token);
-  if (!user) return null;
-  const { data } = await db.from("profiles").select("role").eq("id", user.id).maybeSingle();
-  return data?.role === "owner" ? user.id : null;
+  if (!token) return { error: "You're not logged in. Refresh the page and log in again." };
+
+  const asUser = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, {
+    global: { headers: { Authorization: `Bearer ${token}` } },
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const { data: { user }, error } = await asUser.auth.getUser(token);
+  if (error || !user) return { error: "Your login has expired. Log out and log in again." };
+
+  const { data, error: roleError } = await asUser.from("profiles").select("role").eq("id", user.id).maybeSingle();
+  if (roleError) return { error: `Couldn't check your role: ${roleError.message}` };
+  if (data?.role !== "owner") return { error: `Only the owner can manage people. Your role is "${data?.role ?? "none"}".` };
+  return { id: user.id };
 }

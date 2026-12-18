@@ -5,7 +5,7 @@ import CompetitionChips from "@/components/views/CompetitionChips";
 import { Chips, Empty, PageTitle, Skeleton } from "@/components/ui";
 import { getCompetitions, getCurrentSeason, getForm, getStandings } from "@/lib/queries";
 
-export const metadata: Metadata = { title: "League tables" };
+export const metadata: Metadata = { title: "League tables", description: "Live Nepali football league tables: Nepal Football League, A Division, women’s league and more — points, goal difference and form.", alternates: { canonical: "/table" } };
 type Params = Promise<{ view?: string; c?: string }>;
 
 export default function TablePage({ searchParams }: { searchParams: Params }) {

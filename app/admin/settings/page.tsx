@@ -112,7 +112,7 @@ export default function CompetitionsAdmin() {
                   <input className="field" value={form.slug} onChange={(e) => setForm({ ...form, slug: slugify(e.target.value) })} />
                 </Label>
                 <div className="md:col-span-2"><Toggle label="Show on the website" value={form.is_active} onChange={(v) => setForm({ ...form, is_active: v })} /></div>
-                <div className="md:col-span-2 md:w-64"><ImageUpload label="Logo (optional)" value={form.logo_url} onChange={(v) => setForm({ ...form, logo_url: v })} folder="competitions" keepPng maxSize={400} /></div>
+                <div className="md:col-span-2 md:w-64"><ImageUpload label="Logo (optional)" guide={{ size: "512 × 512 px", ratio: "1:1 square", format: "PNG with transparent background, or SVG", weight: "500 KB" }} value={form.logo_url} onChange={(v) => setForm({ ...form, logo_url: v })} folder="competitions" keepPng maxSize={400} /></div>
                 <div className="flex justify-end md:col-span-2"><Btn kind="primary">Save</Btn></div>
               </form>
             </Card>

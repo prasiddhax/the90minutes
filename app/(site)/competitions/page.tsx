@@ -5,7 +5,7 @@ import { connection } from "next/server";
 import { PageTitle, Skeleton } from "@/components/ui";
 import { getCompetitions, type Competition } from "@/lib/queries";
 
-export const metadata: Metadata = { title: "Competitions" };
+export const metadata: Metadata = { title: "Competitions", description: "All Nepali football competitions — leagues, cups and the Nepal national teams.", alternates: { canonical: "/competitions" } };
 
 export default function CompetitionsPage() {
   return (

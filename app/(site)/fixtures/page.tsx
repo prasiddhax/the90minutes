@@ -7,7 +7,7 @@ import CompetitionChips from "@/components/views/CompetitionChips";
 import { Chips, PageTitle, Skeleton } from "@/components/ui";
 import { getCompetitions, getCurrentSeason, getMatchesBetween, getSeasonMatches, type MatchRow } from "@/lib/queries";
 
-export const metadata: Metadata = { title: "Fixtures & results" };
+export const metadata: Metadata = { title: "Fixtures & results", description: "Nepali football fixtures, kick-off times (Nepal time), live scores and results for every competition.", alternates: { canonical: "/fixtures" } };
 type Params = Promise<{ show?: string; c?: string }>;
 
 export default function FixturesPage({ searchParams }: { searchParams: Params }) {

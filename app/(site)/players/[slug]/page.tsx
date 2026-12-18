@@ -5,6 +5,22 @@ import { connection } from "next/server";
 import Crest from "@/components/Crest";
 import { AdSlot, Empty, Section } from "@/components/ui";
 import { getPlayer, getPlayerCareer, getPlayerStatsByCompetition, getPlayerTeams } from "@/lib/queries";
+import type { Metadata } from "next";
+import { SITE, jsonLd } from "@/lib/site";
+
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  const { slug } = await params;
+  const p = await getPlayer(slug);
+  if (!p) return { title: "Player not found", robots: { index: false } };
+  const what = [p.position, p.club?.name].filter(Boolean).join(" · ");
+  const description = p.bio?.slice(0, 160) ?? `${p.name}${what ? ` — ${what}` : ""}. Profile, stats, goals, assists and career history.`;
+  return {
+    title: `${p.name}${p.club ? ` (${p.club.name})` : ""} — profile & stats`,
+    description,
+    alternates: { canonical: `/players/${p.slug}` },
+    openGraph: { type: "profile", title: p.name, description, url: `/players/${p.slug}`, ...(p.photo_url ? { images: [{ url: p.photo_url, alt: p.name }] } : {}) },
+  };
+}
 
 export default function PlayerPage({ params }: { params: Promise<{ slug: string }> }) {
   return (
@@ -38,7 +54,12 @@ async function PlayerView({ params }: { params: Promise<{ slug: string }> }) {
 
   return (
     <>
-      <title>{`${player.name} — The 90 Minutes`}</title>
+      <script type="application/ld+json" dangerouslySetInnerHTML={jsonLd({
+        "@context": "https://schema.org", "@type": "Person", name: player.name, url: `${SITE.url}/players/${player.slug}`,
+        jobTitle: "Footballer", nationality: player.nationality ?? undefined, birthDate: player.birth_date ?? undefined,
+        image: player.photo_url ?? undefined, description: player.bio ?? undefined,
+        memberOf: player.club ? { "@type": "SportsTeam", name: player.club.name } : undefined,
+      })} />
       <section className="overflow-hidden bg-ink text-white">
         <div className="mx-auto flex max-w-6xl items-end gap-4 px-4 pt-8 md:px-6">
           <div className="flex-1 pb-8">

@@ -1,6 +1,8 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import type { Metadata } from "next";
+import { SITE, jsonLd } from "@/lib/site";
 import { connection } from "next/server";
 import Crest from "@/components/Crest";
 import MatchCard from "@/components/MatchCard";
@@ -9,6 +11,19 @@ import { AdSlot, Empty, Section, Skeleton } from "@/components/ui";
 import { getClub, getClubMatches, getClubPlayers, getCurrentSeason, getForm, getStandings, type Player } from "@/lib/queries";
 
 const POSITIONS = ["Goalkeeper", "Defender", "Midfielder", "Forward"];
+
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  const { slug } = await params;
+  const c = await getClub(slug);
+  if (!c) return { title: "Club not found", robots: { index: false } };
+  const description = c.about?.slice(0, 160) ?? `${c.name}${c.city ? ` (${c.city})` : ""} — squad, fixtures, results, form and news.`;
+  return {
+    title: `${c.name} — squad, fixtures & news`,
+    description,
+    alternates: { canonical: `/clubs/${c.slug}` },
+    openGraph: { title: c.name, description, url: `/clubs/${c.slug}`, ...(c.crest_url ? { images: [{ url: c.crest_url, alt: `${c.name} crest` }] } : {}) },
+  };
+}
 
 export default function ClubPage({ params }: { params: Promise<{ slug: string }> }) {
   return (
@@ -43,6 +58,12 @@ async function ClubView({ params }: { params: Promise<{ slug: string }> }) {
 
   return (
     <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={jsonLd({
+        "@context": "https://schema.org", "@type": "SportsTeam", sport: "Soccer", name: club.name,
+        url: `${SITE.url}/clubs/${club.slug}`, logo: club.crest_url ?? undefined, foundingDate: club.founded ? String(club.founded) : undefined,
+        location: club.city ? { "@type": "Place", name: club.city } : undefined,
+        coach: club.coach ? { "@type": "Person", name: club.coach } : undefined,
+      })} />
       <section className="bg-ink px-4 py-10 text-center text-white">
         <div className="mx-auto flex max-w-3xl flex-col items-center gap-3">
           <Crest url={club.crest_url} name={club.name} size={96} />

@@ -6,7 +6,7 @@ import Crest from "@/components/Crest";
 import { PageTitle, Skeleton } from "@/components/ui";
 import { getClubs } from "@/lib/queries";
 
-export const metadata: Metadata = { title: "Clubs" };
+export const metadata: Metadata = { title: "Clubs", description: "Every Nepali football club: squads, fixtures, results and news.", alternates: { canonical: "/clubs" } };
 
 export default function ClubsPage() {
   return (

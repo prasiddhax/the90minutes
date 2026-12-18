@@ -91,7 +91,7 @@ function ClubEditor() {
           </div>
         </Card>
         <Card title="Crest">
-          <ImageUpload label="Transparent PNG or SVG works best" value={c.crest_url} onChange={(v) => set("crest_url", v)} folder="crests" keepPng maxSize={400} />
+          <ImageUpload label="Transparent PNG or SVG works best" guide={{ size: "512 × 512 px", ratio: "1:1 square", format: "PNG with transparent background, or SVG", weight: "500 KB", tip: "No white box around the crest — it sits on white and dark backgrounds." }} value={c.crest_url} onChange={(v) => set("crest_url", v)} folder="crests" keepPng maxSize={512} />
           <p className="mt-3 text-xs text-ink-soft">Get permission from the club or league before using its logo.</p>
         </Card>
       </form>

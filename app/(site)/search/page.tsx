@@ -6,7 +6,7 @@ import { NewsCardCompact } from "@/components/NewsCard";
 import { Empty, PageTitle, Skeleton } from "@/components/ui";
 import { search } from "@/lib/queries";
 
-export const metadata: Metadata = { title: "Search" };
+export const metadata: Metadata = { title: "Search", robots: { index: false, follow: true } };
 type Params = Promise<{ q?: string }>;
 
 export default function SearchPage({ searchParams }: { searchParams: Params }) {

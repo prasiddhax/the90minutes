@@ -7,9 +7,18 @@ import FixtureList from "@/components/views/FixtureList";
 import LeadersList from "@/components/views/LeadersList";
 import { NewsCardCompact } from "@/components/NewsCard";
 import { Chips, Empty, PageTitle, Section, Skeleton } from "@/components/ui";
-import { getCurrentSeason, getLatestArticles, getLeaders, getSeasonMatches, getStandings } from "@/lib/queries";
+import type { Metadata } from "next";
+import { getCompetition, getCurrentSeason, getLatestArticles, getLeaders, getSeasonMatches, getStandings } from "@/lib/queries";
 
 type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ tab?: string }> };
+
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  const { slug } = await params;
+  const c = await getCompetition(slug);
+  if (!c) return { title: "Competition not found", robots: { index: false } };
+  const description = `${c.name}: fixtures, results, ${c.type === "league" ? "league table, " : ""}top scorers and news.`;
+  return { title: `${c.name} — fixtures, results & table`, description, alternates: { canonical: `/competitions/${c.slug}` }, openGraph: { title: c.name, description, url: `/competitions/${c.slug}` } };
+}
 
 // One competition: Fixtures · Table · Stats
 export default function CompetitionPage(props: Props) {
@@ -39,7 +48,6 @@ async function View({ params, searchParams }: Props) {
 
   return (
     <>
-      <title>{`${comp.name} — The 90 Minutes`}</title>
       <PageTitle eyebrow={`${comp.gender === "women" ? "Women" : "Men"} · ${season.name}`} title={comp.name} />
       <Chips items={tabs.map((t) => ({ href: `/competitions/${slug}?tab=${t.key}`, label: t.label, active: t.key === tab }))} />
 

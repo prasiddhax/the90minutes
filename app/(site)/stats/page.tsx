@@ -6,7 +6,7 @@ import CompetitionChips from "@/components/views/CompetitionChips";
 import { AdSlot, Chips, PageTitle, Skeleton } from "@/components/ui";
 import { getCompetitions, getCurrentSeason, getLeaders } from "@/lib/queries";
 
-export const metadata: Metadata = { title: "Player stats" };
+export const metadata: Metadata = { title: "Player stats", description: "Top scorers, assists and discipline in Nepali football, by competition and season.", alternates: { canonical: "/stats" } };
 
 const TABS = { goals: "Goals", assists: "Assists", yellow: "Yellow cards", red: "Red cards" } as const;
 type Kind = keyof typeof TABS;

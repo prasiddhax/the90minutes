@@ -5,7 +5,7 @@ import { NewsCardCompact, NewsCardLarge } from "@/components/NewsCard";
 import { AdSlot, Chips, Empty, PageTitle, Section, Skeleton } from "@/components/ui";
 import { getCategories, getLatestArticles } from "@/lib/queries";
 
-export const metadata: Metadata = { title: "News" };
+export const metadata: Metadata = { title: "Nepali football news", description: "The latest Nepali football news: match reports, transfers, interviews and the Nepal national teams.", alternates: { canonical: "/news" } };
 
 type Params = Promise<{ category?: string; page?: string }>;
 
