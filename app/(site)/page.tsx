@@ -8,8 +8,7 @@ import LiveNow from "@/components/LiveNow";
 import Crest from "@/components/Crest";
 import { NewsCardCompact, NewsCardLarge } from "@/components/NewsCard";
 import { AdSlot, Empty, Section, Skeleton } from "@/components/ui";
-import { getCountdowns, getCurrentSeason, getFeaturedArticle, getFirstMatch, getLatestArticles, getLeaders, getLiveMatches, getSeasonTables, getTodaysMatches, type MatchRow } from "@/lib/queries";
-import { formatKickoff } from "@/lib/format";
+import { getCountdowns, getCurrentSeason, getFeaturedArticle, getLatestArticles, getLeaders, getLiveMatches, getSeasonTables, getTodaysMatches, type MatchRow } from "@/lib/queries";
 
 export default function Home() {
   return (
@@ -56,30 +55,24 @@ export default function Home() {
   );
 }
 
-// Season start + any event countdowns you add in Admin → Countdowns
+// Countdowns you add in Admin → Countdowns (auction, season launch, draw…)
 async function SeasonCountdown() {
   await connection();
-  const [season, events] = await Promise.all([getCurrentSeason(), getCountdowns()]);
-  const items: { key: string; target: string; title: string; eyebrow?: string; note?: string; link?: { href: string; label: string }; image?: string | null; liveHours?: number }[] = [];
-
-  if (season?.starts_at && new Date(season.starts_at).getTime() > Date.now()) {
-    const first = await getFirstMatch(season.id);
-    items.push({
-      key: "season", target: season.starts_at, eyebrow: `${season.competition.name} ${season.name}`, title: "Season kicks off in",
-      note: first ? `First match: ${first.home.name} vs ${first.away.name} · ${formatKickoff(first.kickoff_at)}` : undefined,
-      link: { href: "/fixtures", label: "See fixtures" },
-    });
-  }
-  for (const e of events) {
-    items.push({ key: `e${e.id}`, target: e.starts_at, eyebrow: e.subtitle ?? undefined, title: e.title, link: e.link_url ? { href: e.link_url, label: e.link_label ?? "Find out more" } : undefined, image: e.image_url, liveHours: e.live_hours });
-  }
-  items.sort((a, b) => a.target.localeCompare(b.target));
-  if (items.length === 0) return null;
+  const events = await getCountdowns();
+  if (events.length === 0) return null;
 
   return (
-    <div className={`grid bg-ink ${items.length > 1 ? "md:grid-cols-2" : ""} ${items.length > 2 ? "lg:grid-cols-3" : ""}`}>
-      {items.slice(0, 3).map((it) => (
-        <Countdown key={it.key} target={it.target} title={it.title} eyebrow={it.eyebrow} note={it.note} link={it.link} image={it.image} liveHours={it.liveHours} />
+    <div className={`grid bg-ink ${events.length > 1 ? "md:grid-cols-2" : ""} ${events.length > 2 ? "lg:grid-cols-3" : ""}`}>
+      {events.map((e) => (
+        <Countdown
+          key={e.id}
+          target={e.starts_at}
+          title={e.title}
+          eyebrow={e.subtitle ?? undefined}
+          link={e.link_url ? { href: e.link_url, label: e.link_label ?? "Find out more" } : undefined}
+          image={e.image_url}
+          liveHours={e.live_hours}
+        />
       ))}
     </div>
   );

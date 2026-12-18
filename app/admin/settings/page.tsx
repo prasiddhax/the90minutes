@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { slugify } from "@/lib/format";
-import { AdminTitle, Btn, Card, ImageUpload, Label, Pill, Toggle, fromLocalInput, toLocalInput, useToast } from "@/components/admin/ui";
+import { AdminTitle, Btn, Card, ImageUpload, Label, Pill, Toggle, useToast } from "@/components/admin/ui";
 import type { AComp, ASeason } from "@/lib/admin-types";
 import StageBuilder from "@/components/admin/StageBuilder";
 
@@ -122,11 +122,8 @@ export default function CompetitionsAdmin() {
               <Card title="Seasons">
                 <div className="divide-y divide-line">
                   {seasons.map((s) => (
-                    <div key={s.id} className="grid items-end gap-3 py-3 md:grid-cols-[140px_1fr_auto_auto]">
+                    <div key={s.id} className="grid items-end gap-3 py-3 md:grid-cols-[1fr_auto_auto]">
                       <Label label="Season"><input className="field" value={s.name} onChange={(e) => setSeasons(seasons.map((x) => x.id === s.id ? { ...x, name: e.target.value } : x))} /></Label>
-                      <Label label="Kicks off (for the homepage countdown)">
-                        <input className="field" type="datetime-local" value={toLocalInput(s.starts_at)} onChange={(e) => setSeasons(seasons.map((x) => x.id === s.id ? { ...x, starts_at: fromLocalInput(e.target.value) } : x))} />
-                      </Label>
                       {s.is_current ? <Pill text="Current" tone="green" /> : <Btn type="button" onClick={() => makeCurrent(s)}>Make current</Btn>}
                       <Btn type="button" kind="dark" onClick={() => saveSeason(s)}>Save</Btn>
                     </div>
