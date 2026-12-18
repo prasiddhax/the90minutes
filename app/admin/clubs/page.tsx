@@ -12,7 +12,7 @@ export default function ClubsAdmin() {
   const [rows, setRows] = useState<Row[]>([]);
   const [tab, setTab] = useState<"club" | "national">("club");
   useEffect(() => {
-    supabase.from("clubs").select("id, name, city, country, team_type, crest_url, players(count)").order("name").then(({ data }) => setRows((data ?? []) as Row[]));
+    supabase.from("clubs").select("id, name, city, country, team_type, crest_url, players!players_club_id_fkey(count)").order("name").then(({ data }) => setRows((data ?? []) as Row[]));
   }, []);
   const shown = rows.filter((r) => r.team_type === tab);
 

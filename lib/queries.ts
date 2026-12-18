@@ -300,7 +300,7 @@ export async function getLeaders(kind: "goals" | "assists" | "yellow" | "red", l
 
   let q = supabase
     .from("match_events")
-    .select(`${column}, player:players!${column}(id, name, slug, photo_url, club:clubs(${CLUB})), match:matches!inner(season_id, season:seasons!inner(competition_id))`)
+    .select(`${column}, player:players!${column}(id, name, slug, photo_url, club:clubs!players_club_id_fkey(${CLUB})), match:matches!inner(season_id, season:seasons!inner(competition_id))`)
     .in("type", types)
     .not(column, "is", null);
   if (competitionId) q = q.eq("match.season.competition_id", competitionId);
@@ -362,7 +362,7 @@ export async function getPlayerTeams(playerId: number) {
 // Squad of a national team
 export async function getSquad(teamId: number) {
   const { data } = await supabase.from("team_players")
-    .select(`number, player:players(id, name, slug, number, position, photo_url, club:clubs(${CLUB}))`)
+    .select(`number, player:players(id, name, slug, number, position, photo_url, club:clubs!players_club_id_fkey(${CLUB}))`)
     .eq("team_id", teamId).eq("is_active", true);
   return ((data ?? []) as unknown as { number: number | null; player: Player }[])
     .map((r) => ({ ...r.player, number: r.number ?? r.player.number }))
@@ -414,12 +414,12 @@ export async function getClub(slug: string) {
 }
 
 export async function getClubPlayers(clubId: number) {
-  const { data } = await supabase.from("players").select(`*, club:clubs(${CLUB})`).eq("club_id", clubId).order("number", { nullsFirst: false });
+  const { data } = await supabase.from("players").select(`*, club:clubs!players_club_id_fkey(${CLUB})`).eq("club_id", clubId).order("number", { nullsFirst: false });
   return (data ?? []) as unknown as Player[];
 }
 
 export async function getPlayer(slug: string) {
-  const { data } = await supabase.from("players").select(`*, club:clubs(${CLUB})`).eq("slug", slug).maybeSingle();
+  const { data } = await supabase.from("players").select(`*, club:clubs!players_club_id_fkey(${CLUB})`).eq("slug", slug).maybeSingle();
   return data as unknown as Player | null;
 }
 
@@ -429,7 +429,7 @@ export async function search(term: string) {
   const like = `%${term.replace(/[%_,()]/g, " ").trim()}%`;
   const [clubs, players, articles] = await Promise.all([
     supabase.from("clubs").select(CLUB).ilike("name", like).limit(5),
-    supabase.from("players").select(`id, name, slug, position, photo_url, club:clubs(${CLUB})`).ilike("name", like).limit(8),
+    supabase.from("players").select(`id, name, slug, position, photo_url, club:clubs!players_club_id_fkey(${CLUB})`).ilike("name", like).limit(8),
     supabase.from("articles").select(ARTICLE_LIST).eq("status", "published").ilike("title", like).order("published_at", { ascending: false }).limit(8),
   ]);
   return {

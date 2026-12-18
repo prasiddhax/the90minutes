@@ -25,7 +25,7 @@ function PlayersList() {
   }, []);
 
   useEffect(() => {
-    let query = supabase.from("players").select("id, name, number, position, club:clubs(id, name)").order("name");
+    let query = supabase.from("players").select("id, name, number, position, club:clubs!players_club_id_fkey(id, name)").order("name");
     if (club) query = query.eq("club_id", Number(club));
     query.then(({ data }) => setRows((data ?? []) as unknown as Row[]));
   }, [club]);
