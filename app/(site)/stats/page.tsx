@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 };
 
 const TABS: Record<LeaderKind, string> = { goals: "Goals", assists: "Assists", clean_sheets: "Clean sheets", yellow: "Yellow cards", red: "Red cards" };
-type Params = Promise<{ type?: string; c?: string; scope?: string }>;
+type Params = Promise<{ type?: string; c?: string; scope?: string; g?: string }>;
 
 export default function StatsPage({ searchParams }: { searchParams: Params }) {
   return (
@@ -27,33 +27,43 @@ export default function StatsPage({ searchParams }: { searchParams: Params }) {
 }
 
 async function Leaders({ searchParams }: { searchParams: Params }) {
-  const { type, c, scope } = await searchParams;
+  const { type, c, scope, g } = await searchParams;
+  const gender = g === "women" ? "women" : g === "men" ? "men" : undefined;
+  const national = c === "national";
   await connection();
   const kind: LeaderKind = type && type in TABS ? (type as LeaderKind) : "goals";
   const allTime = scope === "alltime";
-  const comps = await getCompetitions();
-  const season = c ? await getCurrentSeason(c) : null;
-  const rows = await getLeaders(kind, 25, season?.competition.id, allTime ? undefined : season?.id);
+  const comps = (await getCompetitions()).filter((x) => !gender || x.gender === gender);
+  const season = c && !national ? await getCurrentSeason(c) : null;
+  const rows = await getLeaders(kind, 25, season?.competition.id, allTime ? undefined : season?.id, { national, gender });
 
-  const link = (p: { type?: string; c?: string; scope?: string }) => {
-    const q = new URLSearchParams(Object.entries({ type: kind, c, scope, ...p }).filter(([, v]) => v) as [string, string][]);
+  const link = (p: { type?: string; c?: string; scope?: string; g?: string }) => {
+    const q = new URLSearchParams(Object.entries({ type: kind, c, scope, g: gender, ...p }).filter(([, v]) => v) as [string, string][]);
     return `/stats?${q}`;
   };
 
   return (
     <>
-      <CompetitionChips comps={comps} active={c} base="/stats" allLabel="All competitions" extra={`&type=${kind}${allTime ? "&scope=alltime" : ""}`} />
+      <Chips items={[
+        { href: link({ g: "", c: "" }), label: "Men & women", active: !gender },
+        { href: link({ g: "men", c: "" }), label: "Men", active: gender === "men" },
+        { href: link({ g: "women", c: "" }), label: "Women", active: gender === "women" },
+      ]} />
+      <div className="mt-3 flex flex-wrap gap-2">
+        <CompetitionChips comps={comps} active={c} base="/stats" allLabel="All competitions" extra={`&type=${kind}${allTime ? "&scope=alltime" : ""}${gender ? `&g=${gender}` : ""}`} />
+        <Chips items={[{ href: link({ c: "national", scope: "" }), label: gender === "women" ? "Nepal Women" : gender === "men" ? "Nepal Men" : "National team", active: national }]} />
+      </div>
       <div className="mt-3 flex flex-wrap items-center gap-3">
         <Chips items={(Object.keys(TABS) as LeaderKind[]).map((k) => ({ href: link({ type: k }), label: TABS[k], active: k === kind }))} />
         <div className="ml-auto">
           <Chips items={[
-            { href: link({ scope: "" }), label: c ? "This season" : "All seasons", active: !allTime },
+            { href: link({ scope: "" }), label: c && !national ? "This season" : "All seasons", active: !allTime },
             { href: link({ scope: "alltime" }), label: "All-time", active: allTime },
           ]} />
         </div>
       </div>
       <p className="mt-4 label-caps text-ink-soft">
-        {season ? season.competition.name : "All competitions"} · {allTime ? "All-time" : season ? season.name : "Every season on record"}
+        {gender === "women" ? "Women · " : gender === "men" ? "Men · " : ""}{national ? "National team · all international matches" : season ? season.competition.name : "All competitions"} · {allTime ? "All-time" : season ? season.name : "Every season on record"}
         {kind === "clean_sheets" && " · goalkeeper chosen for each match"}
         {!c && allTime && (kind === "goals" || kind === "assists") && " · includes career history before the site"}
       </p>

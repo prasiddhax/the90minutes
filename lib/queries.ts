@@ -131,7 +131,7 @@ export type CareerRow = {
   from_year: number | null; to_year: number | null; apps: number; goals: number; assists: number;
 };
 
-export type LeaderRow = { player: { id: number; name: string; slug: string; photo_url: string | null }; club: ClubRef | null; value: number };
+export type LeaderRow = { player: { id: number; name: string; slug: string; photo_url: string | null; gender?: string }; club: ClubRef | null; value: number };
 
 export type StageType = "league" | "groups" | "knockout" | "friendly";
 export type Stage = {
@@ -321,11 +321,15 @@ export type LeaderKind = "goals" | "assists" | "yellow" | "red" | "clean_sheets"
 
 // Leaderboards. competitionId empty = all competitions. seasonId empty = all seasons (all-time).
 // All-time across all competitions also adds the past numbers from players' career history.
-export async function getLeaders(kind: LeaderKind, limit = 20, competitionId?: number, seasonId?: number) {
-  if (kind === "clean_sheets") return getCleanSheets(limit, competitionId, seasonId);
-  const rows = await eventLeaders(kind, 1000, competitionId, seasonId);
-  if (!competitionId && !seasonId && (kind === "goals" || kind === "assists")) {
-    const { data } = await supabase.from("player_career").select(`player_id, ${kind}, player:players(id, name, slug, photo_url, club:clubs!players_club_id_fkey(${CLUB}))`).gt(kind, 0);
+export type LeaderFilter = { national?: boolean; gender?: string };
+export async function getLeaders(kind: LeaderKind, limit = 20, competitionId?: number, seasonId?: number, f: LeaderFilter = {}) {
+  const byGender = (r: LeaderRow[]) => (f.gender ? r.filter((x) => (x.player.gender ?? "men") === f.gender) : r);
+  if (kind === "clean_sheets") return byGender(await getCleanSheets(1000, competitionId, seasonId, f.national)).slice(0, limit);
+  const rows = byGender(await eventLeaders(kind, 1000, competitionId, seasonId, f.national));
+  if (!competitionId && !seasonId && !f.national && (kind === "goals" || kind === "assists")) {
+    let cq = supabase.from("player_career").select(`player_id, ${kind}, player:players!inner(id, name, slug, photo_url, gender, club:clubs!players_club_id_fkey(${CLUB}))`).gt(kind, 0);
+    if (f.gender) cq = cq.eq("player.gender", f.gender);
+    const { data } = await cq;
     const map = new Map(rows.map((r) => [r.player.id, r]));
     for (const c of (data ?? []) as unknown as ({ player_id: number; player: LeaderRow["player"] & { club: ClubRef | null } } & Record<string, number>)[]) {
       const cur = map.get(c.player_id);
@@ -338,14 +342,15 @@ export async function getLeaders(kind: LeaderKind, limit = 20, competitionId?: n
 }
 
 // Clean sheets: the goalkeeper picked for a finished match whose team conceded nothing
-async function getCleanSheets(limit: number, competitionId?: number, seasonId?: number) {
+async function getCleanSheets(limit: number, competitionId?: number, seasonId?: number, national?: boolean) {
   let q = supabase.from("matches")
-    .select(`home_score, away_score, home_keeper_id, away_keeper_id, season_id, season:seasons!inner(competition_id),
-      hk:players!home_keeper_id(id, name, slug, photo_url, club:clubs!players_club_id_fkey(${CLUB})),
-      ak:players!away_keeper_id(id, name, slug, photo_url, club:clubs!players_club_id_fkey(${CLUB}))`)
+    .select(`home_score, away_score, home_keeper_id, away_keeper_id, season_id, season:seasons!inner(competition_id, competition:competitions!inner(type)),
+      hk:players!home_keeper_id(id, name, slug, photo_url, gender, club:clubs!players_club_id_fkey(${CLUB})),
+      ak:players!away_keeper_id(id, name, slug, photo_url, gender, club:clubs!players_club_id_fkey(${CLUB}))`)
     .eq("status", "finished");
   if (competitionId) q = q.eq("season.competition_id", competitionId);
   if (seasonId) q = q.eq("season_id", seasonId);
+  if (national) q = q.eq("season.competition.type", "international");
   const { data, error } = await q;
   if (error) fail(error);
   type K = LeaderRow["player"] & { club: ClubRef | null };
@@ -363,17 +368,18 @@ async function getCleanSheets(limit: number, competitionId?: number, seasonId?: 
   return [...map.values()].sort((a, b) => b.value - a.value || a.player.name.localeCompare(b.player.name)).slice(0, limit);
 }
 
-async function eventLeaders(kind: "goals" | "assists" | "yellow" | "red", limit = 20, competitionId?: number, seasonId?: number) {
+async function eventLeaders(kind: "goals" | "assists" | "yellow" | "red", limit = 20, competitionId?: number, seasonId?: number, national?: boolean) {
   const types = kind === "goals" ? ["goal", "penalty"] : kind === "assists" ? ["goal", "penalty"] : [kind];
   const column = kind === "assists" ? "assist_player_id" : "player_id";
 
   let q = supabase
     .from("match_events")
-    .select(`${column}, player:players!${column}(id, name, slug, photo_url, club:clubs!players_club_id_fkey(${CLUB})), match:matches!inner(season_id, season:seasons!inner(competition_id))`)
+    .select(`${column}, player:players!${column}(id, name, slug, photo_url, gender, club:clubs!players_club_id_fkey(${CLUB})), match:matches!inner(season_id, season:seasons!inner(competition_id, competition:competitions!inner(type)))`)
     .in("type", types)
     .not(column, "is", null);
   if (competitionId) q = q.eq("match.season.competition_id", competitionId);
   if (seasonId) q = q.eq("match.season_id", seasonId);
+  if (national) q = q.eq("match.season.competition.type", "international");
   const { data, error } = await q;
   if (error) fail(error);
 
