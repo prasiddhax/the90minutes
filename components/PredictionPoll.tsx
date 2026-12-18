@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { getDeviceId } from "@/lib/device";
+import { rememberVote } from "@/components/QuickVote";
 
 type Choice = "home" | "draw" | "away";
 
@@ -36,6 +37,7 @@ export default function PredictionPoll({ matchId, home, away, closed }: { matchI
     const { error } = await supabase.from("predictions").insert({ match_id: matchId, choice, device_id: getDeviceId() });
     if (!error || error.code === "23505") {
       setMine(choice);
+      rememberVote(matchId, choice);
       if (!error) setCounts((c) => ({ ...c, [choice]: c[choice] + 1 }));
     }
     setBusy(false);

@@ -15,7 +15,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     supabase.from("clubs").select("slug, team_type, country"),
     supabase.from("players").select("slug").limit(5000),
     supabase.from("competitions").select("slug, type").eq("is_active", true),
-    supabase.from("matches").select("id, kickoff_at").order("kickoff_at", { ascending: false }).limit(5000),
+    supabase.from("matches").select("id, slug, kickoff_at").order("kickoff_at", { ascending: false }).limit(5000),
   ]);
 
   const fixed: MetadataRoute.Sitemap = [
@@ -25,6 +25,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: u("/table"), lastModified: now, changeFrequency: "daily", priority: 0.9 },
     { url: u("/stats"), lastModified: now, changeFrequency: "daily", priority: 0.7 },
     { url: u("/clubs"), lastModified: now, changeFrequency: "weekly", priority: 0.7 },
+    { url: u("/players"), lastModified: now, changeFrequency: "weekly", priority: 0.7 },
     { url: u("/competitions"), lastModified: now, changeFrequency: "weekly", priority: 0.7 },
     { url: u("/nepal/men"), lastModified: now, changeFrequency: "daily", priority: 0.8 },
     { url: u("/nepal/women"), lastModified: now, changeFrequency: "daily", priority: 0.8 },
@@ -39,6 +40,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...(comps.data ?? []).filter((c) => c.type !== "international").map((c) => ({ url: u(`/competitions/${c.slug}`), changeFrequency: "daily" as const, priority: 0.7 })),
     ...(clubs.data ?? []).filter((c) => c.team_type === "club" && c.country === "Nepal").map((c) => ({ url: u(`/clubs/${c.slug}`), changeFrequency: "weekly" as const, priority: 0.6 })),
     ...(players.data ?? []).map((p) => ({ url: u(`/players/${p.slug}`), changeFrequency: "weekly" as const, priority: 0.5 })),
-    ...(matches.data ?? []).map((m) => ({ url: u(`/match/${m.id}`), lastModified: new Date(m.kickoff_at), changeFrequency: "daily" as const, priority: 0.6 })),
+    ...(matches.data ?? []).map((m) => ({ url: u(`/match/${m.slug ?? m.id}`), lastModified: new Date(m.kickoff_at), changeFrequency: "daily" as const, priority: 0.6 })),
   ];
 }

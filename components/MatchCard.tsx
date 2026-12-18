@@ -3,11 +3,13 @@ import Crest from "@/components/Crest";
 import KickoffCountdown from "@/components/KickoffCountdown";
 import MatchClock from "@/components/MatchClock";
 import { cardStatus, formatKickoff, type CardStatus } from "@/lib/format";
-import type { MatchRow } from "@/lib/queries";
+import QuickVote from "@/components/QuickVote";
+import { matchHref, type MatchRow } from "@/lib/queries";
 
 export function competitionLabel(m: MatchRow) {
   const c = m.season.competition;
-  return [c.short_name ?? c.name, m.stage ?? (m.round ? `Round ${m.round}` : null)].filter(Boolean).join(" · ");
+  const where = m.round_name ?? m.grp?.name ?? (m.phase && m.phase.type !== "league" && m.phase.type !== "friendly" ? m.phase.name : null) ?? (m.round ? `Round ${m.round}` : null);
+  return [c.short_name ?? c.name, where].filter(Boolean).join(" · ");
 }
 
 // The same card you designed in Figma: Upcoming / Live / Full time (+ Postponed)
@@ -16,7 +18,8 @@ export default function MatchCard({ match }: { match: MatchRow }) {
   const pens = match.home_pens != null && match.away_pens != null;
 
   return (
-    <Link href={`/match/${match.id}`} className={`block rounded-lg border bg-surface p-4 transition hover:border-ink-soft ${status === "live" ? "border-brand/40" : "border-line"}`}>
+    <div className={`overflow-hidden rounded-lg border bg-surface transition hover:border-ink-soft ${status === "live" ? "border-brand/40" : "border-line"}`}>
+    <Link href={matchHref(match)} className="block p-4">
       <div className="flex items-center justify-between gap-2">
         <span className="truncate label-caps text-ink-soft">{competitionLabel(match)}</span>
         <StatusPill status={status} match={match} />
@@ -29,6 +32,8 @@ export default function MatchCard({ match }: { match: MatchRow }) {
 
       {status === "upcoming" && <KickoffCountdown kickoff={match.kickoff_at} />}
     </Link>
+    {status === "upcoming" && <QuickVote matchId={match.id} home={match.home.name} away={match.away.name} />}
+    </div>
   );
 }
 

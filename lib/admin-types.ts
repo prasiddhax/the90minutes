@@ -8,6 +8,8 @@ export type AMatch = {
   home_score: number; away_score: number; highlights_url: string | null;
   period: import("@/lib/clock").Period; period_started_at: string | null; clock_offset: number;
   home_pens: number | null; away_pens: number | null; stage: string | null;
+  slug: string | null; round_name: string | null; stage_id: number | null; group_id: number | null;
+  added_1h: number | null; added_2h: number | null; added_et1: number | null; added_et2: number | null;
   season?: { id: number; name: string; competition: { id: number; name: string; short_name: string | null } };
   home_club_id: number; away_club_id: number;
   home?: AClub; away?: AClub;
@@ -21,3 +23,6 @@ export type AEvent = {
 export const STATUS_LABEL: Record<AMatch["status"], string> = {
   scheduled: "Not started", live: "Live", halftime: "Half time", finished: "Full time", postponed: "Postponed",
 };
+
+export type AStage = { id: number; season_id: number; name: string; type: "league" | "groups" | "knockout" | "friendly"; sort_order: number; qualify_count: number; relegate_count: number };
+export type AGroup = { id: number; stage_id: number; name: string; sort_order: number };

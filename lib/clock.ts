@@ -8,7 +8,17 @@ export type ClockFields = {
   period: Period;
   period_started_at: string | null;
   clock_offset: number; // seconds added/removed with "correct clock"
+  added_1h?: number | null; // the 4th official's board, e.g. +3
+  added_2h?: number | null;
+  added_et1?: number | null;
+  added_et2?: number | null;
 };
+
+// Added time announced for the period that's being played now
+export function addedFor(m: ClockFields): number | null {
+  const map: Partial<Record<Period, number | null | undefined>> = { "1H": m.added_1h, "2H": m.added_2h, ET1: m.added_et1, ET2: m.added_et2 };
+  return map[m.period] ?? null;
+}
 
 // Where each running period starts counting from, and how long it lasts
 const RUNNING: Partial<Record<Period, { base: number; length: number }>> = {

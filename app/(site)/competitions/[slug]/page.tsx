@@ -2,13 +2,13 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import LiveRefresh from "@/components/LiveRefresh";
-import StandingsTable from "@/components/StandingsTable";
+import SeasonTables from "@/components/views/SeasonTables";
 import FixtureList from "@/components/views/FixtureList";
 import LeadersList from "@/components/views/LeadersList";
 import { NewsCardCompact } from "@/components/NewsCard";
 import { Chips, Empty, PageTitle, Section, Skeleton } from "@/components/ui";
 import type { Metadata } from "next";
-import { getCompetition, getCurrentSeason, getLatestArticles, getLeaders, getSeasonMatches, getStandings } from "@/lib/queries";
+import { getCompetition, getCurrentSeason, getLatestArticles, getLeaders, getSeasonTables } from "@/lib/queries";
 
 type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ tab?: string }> };
 
@@ -38,11 +38,13 @@ async function View({ params, searchParams }: Props) {
   const season = await getCurrentSeason(slug);
   if (!season) notFound();
   const comp = season.competition;
-  const isLeague = comp.type === "league";
+  const { stages, blocks, matches } = await getSeasonTables(season.id);
+  const hasTables = stages.some((st) => st.type !== "friendly");
+  const tableLabel = stages.some((st) => st.type === "groups") ? "Groups & knockout" : stages.some((st) => st.type === "knockout") && !stages.some((st) => st.type === "league") ? "Bracket" : "Table";
 
   const tabs = [
     { key: "fixtures", label: "Fixtures & results" },
-    ...(isLeague ? [{ key: "table", label: "Table" }] : []),
+    ...(hasTables ? [{ key: "table", label: tableLabel }] : []),
     { key: "stats", label: "Stats" },
   ];
 
@@ -53,12 +55,12 @@ async function View({ params, searchParams }: Props) {
 
       <div className="mt-6 md:grid md:grid-cols-[1fr_340px] md:gap-10">
         <div>
-          {tab === "table" && isLeague && <StandingsTable rows={await getStandings(season.id)} />}
+          {tab === "table" && hasTables && <SeasonTables stages={stages} blocks={blocks} matches={matches} />}
           {tab === "stats" && <Stats competitionId={comp.id} seasonId={season.id} />}
           {tab !== "table" && tab !== "stats" && (
             <>
               <LiveRefresh />
-              <FixtureList matches={await getSeasonMatches(season.id)} />
+              <FixtureList matches={matches} />
             </>
           )}
         </div>

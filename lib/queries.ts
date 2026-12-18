@@ -31,6 +31,16 @@ export type MatchRow = {
   home_pens: number | null;
   away_pens: number | null;
   stage: string | null;
+  slug: string | null;
+  round_name: string | null;
+  stage_id: number | null;
+  group_id: number | null;
+  added_1h: number | null;
+  added_2h: number | null;
+  added_et1: number | null;
+  added_et2: number | null;
+  phase: { id: number; name: string; type: StageType } | null;
+  grp: { id: number; name: string } | null;
   home_club_id: number;
   away_club_id: number;
   home: ClubRef;
@@ -123,13 +133,26 @@ export type CareerRow = {
 
 export type LeaderRow = { player: { id: number; name: string; slug: string; photo_url: string | null }; club: ClubRef | null; value: number };
 
+export type StageType = "league" | "groups" | "knockout" | "friendly";
+export type Stage = {
+  id: number; name: string; type: StageType; sort_order: number; qualify_count: number; relegate_count: number;
+  groups: { id: number; name: string; sort_order: number; teams: { team: ClubRef }[] }[];
+};
+export type Kick = { id: number; club_id: number; kick_no: number; scored: boolean; player_name: string | null; player: { name: string; slug: string } | null };
+export type CountdownRow = { id: number; title: string; subtitle: string | null; starts_at: string; link_url: string | null; link_label: string | null; image_url: string | null; live_hours: number };
+
+// Address of a match page
+export const matchHref = (m: { id: number; slug: string | null }) => `/match/${m.slug ?? m.id}`;
+
 // ---------- Shared select strings ----------
 
 const CLUB = "id, name, slug, crest_url, team_type";
 const COMP = "id, name, slug, short_name, type, gender, logo_url, sort_order, is_active";
 const MATCH_FIELDS = `
   id, round, kickoff_at, venue, status, minute, home_score, away_score, highlights_url, home_club_id, away_club_id,
-  period, period_started_at, clock_offset, home_pens, away_pens, stage,
+  period, period_started_at, clock_offset, home_pens, away_pens, stage, slug, round_name, stage_id, group_id,
+  added_1h, added_2h, added_et1, added_et2,
+  phase:stages(id, name, type), grp:groups(id, name),
   home:clubs!home_club_id(${CLUB}),
   away:clubs!away_club_id(${CLUB}),
   season:seasons!inner(id, name, competition:competitions!inner(id, name, slug, short_name, type, gender))
@@ -445,4 +468,103 @@ export async function getMatchesBetween(fromMs: number, toMs: number) {
     .gte("kickoff_at", new Date(fromMs).toISOString()).lte("kickoff_at", new Date(toMs).toISOString()).order("kickoff_at");
   if (error) fail(error);
   return (data ?? []) as unknown as MatchRow[];
+}
+
+
+// ---------- Match by address (slug) or old number ----------
+export async function getMatchByKey(key: string) {
+  const q = supabase.from("matches").select(MATCH_FIELDS);
+  const { data } = /^\d+$/.test(key) ? await q.eq("id", Number(key)).maybeSingle() : await q.eq("slug", key).maybeSingle();
+  return data as unknown as MatchRow | null;
+}
+
+// ---------- Stages, groups, tables ----------
+export async function getStages(seasonId: number) {
+  const { data } = await supabase
+    .from("stages")
+    .select(`id, name, type, sort_order, qualify_count, relegate_count, groups(id, name, sort_order, teams:group_teams(team:clubs(${CLUB})))`)
+    .eq("season_id", seasonId)
+    .order("sort_order");
+  const stages = (data ?? []) as unknown as Stage[];
+  for (const st of stages) st.groups.sort((a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name));
+  return stages;
+}
+
+// Works out a table from finished matches — the same rules as the database view
+export function computeTable(matches: MatchRow[], teams: ClubRef[]): StandingRow[] {
+  const rows = new Map<number, StandingRow>();
+  const row = (t: ClubRef) => {
+    if (!rows.has(t.id)) rows.set(t.id, { club_id: t.id, name: t.name, slug: t.slug, crest_url: t.crest_url, played: 0, won: 0, drawn: 0, lost: 0, goals_for: 0, goals_against: 0, goal_diff: 0, points: 0 });
+    return rows.get(t.id)!;
+  };
+  teams.forEach(row);
+  for (const m of matches) {
+    const h = row(m.home), a = row(m.away);
+    if (m.status !== "finished") continue;
+    for (const [me, gf, ga] of [[h, m.home_score, m.away_score], [a, m.away_score, m.home_score]] as const) {
+      me.played++; me.goals_for += gf; me.goals_against += ga;
+      if (gf > ga) { me.won++; me.points += 3; } else if (gf === ga) { me.drawn++; me.points += 1; } else me.lost++;
+      me.goal_diff = me.goals_for - me.goals_against;
+    }
+  }
+  return [...rows.values()].sort((x, y) => y.points - x.points || y.goal_diff - x.goal_diff || y.goals_for - x.goals_for || x.name.localeCompare(y.name));
+}
+
+export type TableBlock = { stage: Stage; title: string; rows: StandingRow[] };
+
+// All tables of a season: one for a league stage, one per group for group stages
+export async function getSeasonTables(seasonId: number) {
+  const [stages, matches] = await Promise.all([getStages(seasonId), getSeasonMatches(seasonId)]);
+  const blocks: TableBlock[] = [];
+  const firstStageId = stages[0]?.id;
+  for (const st of stages) {
+    const inStage = matches.filter((m) => m.stage_id === st.id || (!m.stage_id && st.id === firstStageId));
+    if (st.type === "league") blocks.push({ stage: st, title: st.name, rows: computeTable(inStage, []) });
+    if (st.type === "groups") {
+      for (const g of st.groups) {
+        blocks.push({ stage: st, title: g.name, rows: computeTable(inStage.filter((m) => m.group_id === g.id), g.teams.map((t) => t.team)) });
+      }
+    }
+  }
+  return { stages, matches, blocks };
+}
+
+// ---------- Penalty shootout ----------
+export async function getShootout(matchId: number) {
+  const { data } = await supabase.from("shootout_kicks").select("id, club_id, kick_no, scored, player_name, player:players(name, slug)").eq("match_id", matchId).order("kick_no");
+  return (data ?? []) as unknown as Kick[];
+}
+
+// ---------- Countdowns ----------
+// Upcoming (or happening now) countdowns: the soonest, plus any others in the next 7 days (max 3)
+export async function getCountdowns() {
+  const { data } = await supabase.from("countdowns").select("*").eq("is_active", true).order("starts_at");
+  const now = Date.now();
+  const live = ((data ?? []) as CountdownRow[]).filter((c) => new Date(c.starts_at).getTime() + c.live_hours * 3600_000 > now);
+  if (live.length === 0) return [];
+  const first = new Date(live[0].starts_at).getTime();
+  return live.filter((c, i) => i === 0 || new Date(c.starts_at).getTime() - Math.max(now, first) < 7 * 86_400_000).slice(0, 3);
+}
+
+// ---------- Players directory ----------
+export async function getPlayersDirectory(opts: { teamIds?: number[]; position?: string; q?: string; gender?: string }) {
+  let q = supabase.from("players").select(`id, name, slug, number, position, photo_url, gender, club_id, club:clubs!players_club_id_fkey(${CLUB})`).order("name").limit(600);
+  if (opts.teamIds) q = q.in("club_id", opts.teamIds.length ? opts.teamIds : [-1]);
+  if (opts.position) q = q.eq("position", opts.position);
+  if (opts.gender) q = q.eq("gender", opts.gender);
+  if (opts.q) q = q.ilike("name", `%${opts.q.replace(/[%_,()]/g, " ").trim()}%`);
+  const { data } = await q;
+  return (data ?? []) as unknown as (Pick<Player, "id" | "name" | "slug" | "number" | "position" | "photo_url" | "gender"> & { club_id: number | null; club: ClubRef | null })[];
+}
+
+// Teams taking part in a competition's current season (from its fixtures and groups)
+export async function getCompetitionTeamIds(seasonId: number) {
+  const [m, g] = await Promise.all([
+    supabase.from("matches").select("home_club_id, away_club_id").eq("season_id", seasonId),
+    supabase.from("group_teams").select("team_id, group:groups!inner(stage:stages!inner(season_id))").eq("group.stage.season_id", seasonId),
+  ]);
+  const ids = new Set<number>();
+  for (const r of m.data ?? []) { ids.add(r.home_club_id); ids.add(r.away_club_id); }
+  for (const r of g.data ?? []) ids.add(r.team_id as number);
+  return [...ids];
 }

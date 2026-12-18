@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase";
 import { AdminTitle, Btn, Card, Label, Pill, fromLocalInput, useToast } from "@/components/admin/ui";
-import { STATUS_LABEL, type AClub, type AComp, type AMatch } from "@/lib/admin-types";
+import { STATUS_LABEL, type AClub, type AComp, type AGroup, type AMatch, type AStage } from "@/lib/admin-types";
 
 export default function MatchesAdmin() {
   const [matches, setMatches] = useState<AMatch[]>([]);
@@ -14,7 +14,9 @@ export default function MatchesAdmin() {
   const [compId, setCompId] = useState<number | null>(null);
   const [round, setRound] = useState<number | "all">("all");
   const [adding, setAdding] = useState(false);
-  const [form, setForm] = useState({ round: "1", home: "", away: "", kickoff: "", venue: "" });
+  const [form, setForm] = useState({ round: "1", home: "", away: "", kickoff: "", venue: "", stage: "", group: "", roundName: "" });
+  const [stages, setStages] = useState<AStage[]>([]);
+  const [groups, setGroups] = useState<AGroup[]>([]);
   const toast = useToast();
 
   async function load(cid = compId) {
@@ -26,6 +28,14 @@ export default function MatchesAdmin() {
     if (!chosen) return;
     const { data: season } = await supabase.from("seasons").select("id").eq("competition_id", chosen).eq("is_current", true).order("id", { ascending: false }).limit(1).maybeSingle();
     setSeasonId(season?.id ?? null);
+    if (season) {
+      const { data: st } = await supabase.from("stages").select("*").eq("season_id", season.id).order("sort_order");
+      setStages((st ?? []) as AStage[]);
+      const ids = (st ?? []).map((x) => x.id);
+      const { data: gr } = ids.length ? await supabase.from("groups").select("*").in("stage_id", ids).order("name") : { data: [] };
+      setGroups((gr ?? []) as AGroup[]);
+      setForm((f) => ({ ...f, stage: st?.[0] ? String(st[0].id) : "", group: "", roundName: "" }));
+    } else { setStages([]); setGroups([]); }
     const [m, c] = await Promise.all([
       season ? supabase.from("matches").select("*, home:clubs!home_club_id(*), away:clubs!away_club_id(*)").eq("season_id", season.id).order("kickoff_at") : Promise.resolve({ data: [] }),
       supabase.from("clubs").select("*").order("team_type").order("name"),
@@ -37,6 +47,8 @@ export default function MatchesAdmin() {
   useEffect(() => { load(); }, []);
 
   const rounds = useMemo(() => [...new Set(matches.map((m) => m.round ?? 0))].sort((a, b) => a - b), [matches]);
+  const stageName = (id: number | null) => stages.find((st) => st.id === id)?.name;
+  const groupName = (id: number | null) => groups.find((g) => g.id === id)?.name;
   const shown = round === "all" ? matches : matches.filter((m) => (m.round ?? 0) === round);
 
   async function addMatch(e: React.FormEvent) {
@@ -45,11 +57,14 @@ export default function MatchesAdmin() {
     if (form.home === form.away) return toast.show("Home and away must be different clubs", false);
     const { error } = await supabase.from("matches").insert({
       season_id: seasonId,
-      round: Number(form.round) || null,
+      round: stages.find((st) => String(st.id) === form.stage)?.type === "knockout" ? null : Number(form.round) || null,
       home_club_id: Number(form.home),
       away_club_id: Number(form.away),
       kickoff_at: fromLocalInput(form.kickoff),
       venue: form.venue || null,
+      stage_id: form.stage ? Number(form.stage) : null,
+      group_id: form.group ? Number(form.group) : null,
+      round_name: form.roundName || null,
     });
     if (error) return toast.show(error.message, false);
     toast.show("Match added");
@@ -67,7 +82,34 @@ export default function MatchesAdmin() {
       {adding && (
         <Card title="Add a fixture" className="mb-4">
           <form onSubmit={addMatch} className="grid gap-3 md:grid-cols-6">
-            <Label label="Round"><input className="field" type="number" min={1} value={form.round} onChange={(e) => setForm({ ...form, round: e.target.value })} /></Label>
+            <div className="md:col-span-2">
+              <Label label="Stage">
+                <select className="field" value={form.stage} onChange={(e) => setForm({ ...form, stage: e.target.value, group: "" })}>
+                  <option value="">—</option>
+                  {stages.map((st) => <option key={st.id} value={st.id}>{st.name}</option>)}
+                </select>
+              </Label>
+            </div>
+            {stages.find((st) => String(st.id) === form.stage)?.type === "groups" && (
+              <div className="md:col-span-2">
+                <Label label="Group">
+                  <select className="field" required value={form.group} onChange={(e) => setForm({ ...form, group: e.target.value })}>
+                    <option value="">Choose…</option>
+                    {groups.filter((g) => String(g.stage_id) === form.stage).map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+                  </select>
+                </Label>
+              </div>
+            )}
+            {stages.find((st) => String(st.id) === form.stage)?.type === "knockout" ? (
+              <div className="md:col-span-2">
+                <Label label="Knockout round">
+                  <input className="field" list="ko-rounds" required value={form.roundName} onChange={(e) => setForm({ ...form, roundName: e.target.value })} placeholder="Semi-final" />
+                  <datalist id="ko-rounds">{["Round of 16", "Quarter-final", "Semi-final", "Third place", "Final"].map((r) => <option key={r} value={r} />)}</datalist>
+                </Label>
+              </div>
+            ) : (
+              <Label label="Round / matchday"><input className="field" type="number" min={1} value={form.round} onChange={(e) => setForm({ ...form, round: e.target.value })} /></Label>
+            )}
             <div className="md:col-span-2">
               <Label label="Home club">
                 <select className="field" required value={form.home} onChange={(e) => setForm({ ...form, home: e.target.value })}>
@@ -118,6 +160,7 @@ export default function MatchesAdmin() {
                 <span className="min-w-[200px] flex-1 font-display text-lg font-semibold">
                   {m.home?.name} <span className="text-ink-soft">{m.status === "scheduled" || m.status === "postponed" ? "vs" : `${m.home_score} – ${m.away_score}`}</span> {m.away?.name}
                 </span>
+                <span className="w-40 truncate text-sm text-ink-soft">{[stageName(m.stage_id), groupName(m.group_id), m.round_name].filter(Boolean).join(" · ")}</span>
                 <Pill text={STATUS_LABEL[m.status] + (live && m.minute ? ` ${m.minute}'` : "")} tone={live ? "red" : m.status === "finished" ? "dark" : "grey"} />
                 <Link href={`/admin/matches/${m.id}`}><Btn kind={live ? "primary" : "outline"}>{live ? "Live entry" : "Open"}</Btn></Link>
               </div>

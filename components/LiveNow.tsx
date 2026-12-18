@@ -2,7 +2,7 @@ import Link from "next/link";
 import Crest from "@/components/Crest";
 import MatchClock from "@/components/MatchClock";
 import LiveRefresh from "@/components/LiveRefresh";
-import type { MatchRow } from "@/lib/queries";
+import { matchHref, type MatchRow } from "@/lib/queries";
 
 // Red strip at the top of the homepage. Appears by itself whenever any match is live.
 export default function LiveNow({ matches }: { matches: MatchRow[] }) {
@@ -16,7 +16,7 @@ export default function LiveNow({ matches }: { matches: MatchRow[] }) {
           <span className="size-2 animate-pulse rounded-full bg-white" /> Live now
         </span>
         {matches.map((m) => (
-          <Link key={m.id} href={`/match/${m.id}`} className="flex shrink-0 items-center gap-2 rounded-md bg-white/10 px-3 py-1.5 hover:bg-white/20">
+          <Link key={m.id} href={matchHref(m)} className="flex shrink-0 items-center gap-2 rounded-md bg-white/10 px-3 py-1.5 hover:bg-white/20">
             <span className="label-caps opacity-80">{m.season.competition.short_name ?? m.season.competition.name}</span>
             <Crest url={m.home.crest_url} name={m.home.name} size={18} />
             <span className="font-display text-lg font-semibold">{m.home.name}</span>

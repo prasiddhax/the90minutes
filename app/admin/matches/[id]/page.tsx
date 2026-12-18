@@ -5,9 +5,12 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { AdminTitle, Btn, Card, Label, fromLocalInput, toLocalInput, useToast } from "@/components/admin/ui";
-import { type AEvent, type AMatch, type APlayer } from "@/lib/admin-types";
+import { type AEvent, type AGroup, type AMatch, type APlayer, type AStage } from "@/lib/admin-types";
 import { EVENT_LABEL } from "@/lib/format";
-import { clockNow, PERIOD_LABEL, statusFor, type Period } from "@/lib/clock";
+import { addedFor, clockNow, PERIOD_LABEL, statusFor, type Period } from "@/lib/clock";
+
+type KickRow = { id: number; club_id: number; player_id: number | null; player_name: string | null; kick_no: number; scored: boolean };
+const ADDED_FIELD: Partial<Record<Period, "added_1h" | "added_2h" | "added_et1" | "added_et2">> = { "1H": "added_1h", "2H": "added_2h", ET1: "added_et1", ET2: "added_et2" };
 import MatchClock from "@/components/MatchClock";
 
 // The next button(s) to show for each phase of the match
@@ -36,7 +39,11 @@ export default function LiveEntry() {
   const [match, setMatch] = useState<AMatch | null>(null);
   const [players, setPlayers] = useState<APlayer[]>([]);
   const [events, setEvents] = useState<AEvent[]>([]);
-  const [details, setDetails] = useState({ round: "", stage: "", kickoff: "", venue: "", highlights: "" });
+  const [details, setDetails] = useState({ round: "", stage: "", kickoff: "", venue: "", highlights: "", stageId: "", groupId: "", roundName: "" });
+  const [stages, setStages] = useState<AStage[]>([]);
+  const [groups, setGroups] = useState<AGroup[]>([]);
+  const [kicks, setKicks] = useState<KickRow[]>([]);
+  const [kick, setKick] = useState({ club: "", player: "", name: "" });
   const [ev, setEv] = useState({ type: "goal" as AEvent["type"], minute: "", club: "", player: "", second: "", description: "", updateScore: true });
 
   const load = useCallback(async () => {
@@ -44,7 +51,15 @@ export default function LiveEntry() {
     if (!m) return;
     const match = m as AMatch;
     setMatch(match);
-    setDetails({ round: String(match.round ?? ""), stage: match.stage ?? "", kickoff: toLocalInput(match.kickoff_at), venue: match.venue ?? "", highlights: match.highlights_url ?? "" });
+    setDetails({ round: String(match.round ?? ""), stage: match.stage ?? "", kickoff: toLocalInput(match.kickoff_at), venue: match.venue ?? "", highlights: match.highlights_url ?? "",
+      stageId: match.stage_id ? String(match.stage_id) : "", groupId: match.group_id ? String(match.group_id) : "", roundName: match.round_name ?? "" });
+    const { data: st } = await supabase.from("stages").select("*").eq("season_id", match.season_id).order("sort_order");
+    setStages((st ?? []) as AStage[]);
+    const sids = (st ?? []).map((x) => x.id);
+    const { data: gr } = sids.length ? await supabase.from("groups").select("*").in("stage_id", sids).order("name") : { data: [] };
+    setGroups((gr ?? []) as AGroup[]);
+    const { data: k } = await supabase.from("shootout_kicks").select("*").eq("match_id", matchId).order("kick_no");
+    setKicks((k ?? []) as KickRow[]);
     const teams = [match.home_club_id, match.away_club_id];
     const [p, squads, e] = await Promise.all([
       supabase.from("players").select("id, name, slug, number, position, club_id").in("club_id", teams).order("number", { nullsFirst: false }),
@@ -133,7 +148,9 @@ export default function LiveEntry() {
     e.preventDefault();
     await update({
       round: details.round ? Number(details.round) : null,
-      stage: details.stage || null,
+      stage_id: details.stageId ? Number(details.stageId) : null,
+      group_id: details.groupId ? Number(details.groupId) : null,
+      round_name: details.roundName || null,
       kickoff_at: fromLocalInput(details.kickoff) ?? match!.kickoff_at,
       venue: details.venue || null,
       highlights_url: details.highlights || null,
@@ -151,6 +168,39 @@ export default function LiveEntry() {
     await update(patch, PERIOD_LABEL[period]);
   }
 
+  // ---------- Penalty shootout ----------
+  // Next taker's team: whoever has taken fewer kicks (home first)
+  const homeKicks = kicks.filter((k) => k.club_id === home.id).length;
+  const awayKicks = kicks.filter((k) => k.club_id === away.id).length;
+  const nextClub = kick.club ? Number(kick.club) : awayKicks < homeKicks ? away.id : home.id;
+
+  async function addKick(scored: boolean) {
+    const { error } = await supabase.from("shootout_kicks").insert({
+      match_id: match!.id, club_id: nextClub,
+      player_id: kick.player ? Number(kick.player) : null,
+      player_name: kick.player ? null : kick.name || null,
+      kick_no: kicks.length + 1, scored,
+    });
+    if (error) return toast.show(error.message, false);
+    await syncPens([...kicks, { id: 0, club_id: nextClub, player_id: null, player_name: null, kick_no: 0, scored }]);
+    setKick({ club: "", player: "", name: "" });
+    load();
+  }
+
+  async function deleteKick(k: KickRow) {
+    await supabase.from("shootout_kicks").delete().eq("id", k.id);
+    await syncPens(kicks.filter((x) => x.id !== k.id));
+    load();
+  }
+
+  // The shootout score is counted from the kicks — never typed
+  async function syncPens(list: KickRow[]) {
+    await update({
+      home_pens: list.filter((k) => k.club_id === home.id && k.scored).length,
+      away_pens: list.filter((k) => k.club_id === away.id && k.scored).length,
+    });
+  }
+
   async function deleteMatch() {
     if (!confirm(`Delete ${home.name} vs ${away.name}? This also deletes its events and votes, and cannot be undone.`)) return;
     await supabase.from("matches").delete().eq("id", match!.id);
@@ -162,7 +212,7 @@ export default function LiveEntry() {
   return (
     <>
       <AdminTitle title="Live entry">
-        <Link href={`/match/${match.id}`} target="_blank"><Btn>View on site ↗</Btn></Link>
+        <Link href={`/match/${match.slug ?? match.id}`} target="_blank"><Btn>View on site ↗</Btn></Link>
       </AdminTitle>
 
       <div className="grid gap-4 xl:grid-cols-[1fr_420px]">
@@ -210,13 +260,20 @@ export default function LiveEntry() {
                   <button onClick={() => update({ clock_offset: match.clock_offset + 60 })} className="rounded bg-white/10 px-2.5 py-1">+1 min</button>
                 </div>
               )}
-              {(match.period === "PEN" || match.home_pens != null) && (
+              {ADDED_FIELD[match.period] && (
                 <div className="flex items-center gap-2 text-sm">
-                  <span className="opacity-70">Penalties:</span>
-                  <input type="number" min={0} className="w-14 rounded px-2 py-1 text-center text-ink" value={match.home_pens ?? ""} onChange={(e) => setMatch({ ...match, home_pens: e.target.value === "" ? null : Number(e.target.value) })} onBlur={() => update({ home_pens: match.home_pens })} />
-                  <span>–</span>
-                  <input type="number" min={0} className="w-14 rounded px-2 py-1 text-center text-ink" value={match.away_pens ?? ""} onChange={(e) => setMatch({ ...match, away_pens: e.target.value === "" ? null : Number(e.target.value) })} onBlur={() => update({ away_pens: match.away_pens })} />
+                  <span className="opacity-70">Added time (4th official&apos;s board):</span>
+                  {[1, 2, 3, 4, 5, 6, 7].map((n) => (
+                    <button key={n} onClick={() => update({ [ADDED_FIELD[match.period]!]: n }, `+${n} min added`)}
+                      className={`size-8 rounded font-display text-lg font-semibold ${addedFor(match) === n ? "bg-brand" : "bg-white/10 hover:bg-white/20"}`}>+{n}</button>
+                  ))}
+                  <input type="number" min={0} max={20} placeholder="+" className="w-12 rounded px-1 py-1 text-center text-ink" value={addedFor(match) ?? ""}
+                    onChange={(e) => setMatch({ ...match, [ADDED_FIELD[match.period]!]: e.target.value === "" ? null : Number(e.target.value) })}
+                    onBlur={() => update({ [ADDED_FIELD[match.period]!]: addedFor(match) })} />
                 </div>
+              )}
+              {(match.home_pens != null || kicks.length > 0) && (
+                <p className="font-display text-2xl font-bold">Penalties {match.home_pens ?? 0} – {match.away_pens ?? 0}</p>
               )}
               <details className="text-sm">
                 <summary className="cursor-pointer opacity-60">Change phase manually / postpone</summary>
@@ -230,6 +287,48 @@ export default function LiveEntry() {
             </div>
             <p className="mt-3 text-center text-xs opacity-60">Fans see every change instantly. The minute counts by itself.</p>
           </div>
+
+          {/* ---------- Penalty shootout ---------- */}
+          {(match.period === "PEN" || kicks.length > 0) && (
+            <Card title="Penalty shootout">
+              <div className="grid gap-4 md:grid-cols-2">
+                {[home, away].map((team) => (
+                  <div key={team.id}>
+                    <p className="mb-2 font-semibold">{team.name} <span className="font-display text-2xl">{kicks.filter((k) => k.club_id === team.id && k.scored).length}</span></p>
+                    <ol className="space-y-1 text-sm">
+                      {kicks.filter((k) => k.club_id === team.id).map((k, i) => (
+                        <li key={k.id} className="flex items-center gap-2">
+                          <span className={`size-3 rounded-full ${k.scored ? "bg-win" : "border-2 border-brand"}`} />
+                          <span className="flex-1">{i + 1}. {playerName(k.player_id) || k.player_name || "Penalty"} — {k.scored ? "scored" : "missed"}</span>
+                          <button className="label-caps text-brand-dark" onClick={() => deleteKick(k)}>Undo</button>
+                        </li>
+                      ))}
+                    </ol>
+                  </div>
+                ))}
+              </div>
+
+              <div className="mt-4 rounded-md bg-page p-3">
+                <p className="mb-2 label-caps text-ink-soft">Next kick</p>
+                <div className="grid gap-2 md:grid-cols-3">
+                  <select className="field" value={String(nextClub)} onChange={(e) => setKick({ club: e.target.value, player: "", name: "" })}>
+                    <option value={home.id}>{home.name}</option>
+                    <option value={away.id}>{away.name}</option>
+                  </select>
+                  <select className="field" value={kick.player} onChange={(e) => setKick({ ...kick, club: String(nextClub), player: e.target.value })}>
+                    <option value="">Player not listed…</option>
+                    {players.filter((p) => p.club_id === nextClub).map((p) => <option key={p.id} value={p.id}>{p.number ? `#${p.number} ` : ""}{p.name}</option>)}
+                  </select>
+                  {!kick.player && <input className="field" placeholder="Type the name (optional)" value={kick.name} onChange={(e) => setKick({ ...kick, club: String(nextClub), name: e.target.value })} />}
+                </div>
+                <div className="mt-3 flex gap-2">
+                  <Btn kind="dark" className="flex-1 !bg-win" onClick={() => addKick(true)}>✓ Scored</Btn>
+                  <Btn kind="primary" className="flex-1" onClick={() => addKick(false)}>✗ Missed</Btn>
+                </div>
+                <p className="mt-2 text-xs text-ink-soft">The shootout score updates by itself. Press Full time when it&apos;s over.</p>
+              </div>
+            </Card>
+          )}
 
           {/* ---------- Add event ---------- */}
           <Card title="Add event">
@@ -288,7 +387,25 @@ export default function LiveEntry() {
           <Card title="Match details">
             <form onSubmit={saveDetails} className="grid gap-3 md:grid-cols-2">
               <Label label="Round"><input className="field" type="number" value={details.round} onChange={(e) => setDetails({ ...details, round: e.target.value })} /></Label>
-              <Label label="Stage (cups, optional)"><input className="field" value={details.stage} onChange={(e) => setDetails({ ...details, stage: e.target.value })} placeholder="e.g. Group A, Semi-final, Final" /></Label>
+              <Label label="Stage">
+                <select className="field" value={details.stageId} onChange={(e) => setDetails({ ...details, stageId: e.target.value, groupId: "" })}>
+                  <option value="">—</option>
+                  {stages.map((st) => <option key={st.id} value={st.id}>{st.name}</option>)}
+                </select>
+              </Label>
+              {stages.find((st) => String(st.id) === details.stageId)?.type === "groups" && (
+                <Label label="Group">
+                  <select className="field" value={details.groupId} onChange={(e) => setDetails({ ...details, groupId: e.target.value })}>
+                    <option value="">—</option>
+                    {groups.filter((g) => String(g.stage_id) === details.stageId).map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+                  </select>
+                </Label>
+              )}
+              {stages.find((st) => String(st.id) === details.stageId)?.type === "knockout" && (
+                <Label label="Knockout round"><input className="field" list="ko" value={details.roundName} onChange={(e) => setDetails({ ...details, roundName: e.target.value })} placeholder="Semi-final" />
+                  <datalist id="ko">{["Round of 16", "Quarter-final", "Semi-final", "Third place", "Final"].map((r) => <option key={r} value={r} />)}</datalist>
+                </Label>
+              )}
               <Label label="Kick-off (Nepal time)"><input className="field" type="datetime-local" value={details.kickoff} onChange={(e) => setDetails({ ...details, kickoff: e.target.value })} /></Label>
               <Label label="Venue"><input className="field" value={details.venue} onChange={(e) => setDetails({ ...details, venue: e.target.value })} /></Label>
               <Label label="Highlights (YouTube link)"><input className="field" value={details.highlights} onChange={(e) => setDetails({ ...details, highlights: e.target.value })} placeholder="https://youtube.com/watch?v=…" /></Label>

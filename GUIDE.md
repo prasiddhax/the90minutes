@@ -29,6 +29,11 @@
   Then **Half time → Start 2nd half → Full time** (or Extra time / Penalties in cups). Late tap? Use *Correct clock ±1 min*.
 - **Goals, cards, subs:** *Add event* — leave the minute empty and it uses the live clock (45+2 included). A goal adds to the score automatically.
 - **Full time:** the league table, form and stats update by themselves.
+- **Added time:** in Live entry, tap **+1 … +7** when the 4th official shows the board. Fans see "45+2' · +4 min added".
+- **Penalty shootout:** tap *Penalties*, then for each kick pick the team and player and tap **✓ Scored** or **✗ Missed**. The shootout score counts itself.
+- **Competition format:** Competitions → pick one → *Format*: add stages in order — League (one table), Groups (Group A, B… with their teams), Knockout (bracket), Friendlies (no table). Set "Top qualify" to highlight who goes through.
+- **Adding a match:** choose its stage, and the group (group stages) or round name (knockouts, e.g. Semi-final).
+- **Countdowns:** Countdowns → + New countdown (auction, launch, draw…). It shows on the homepage and turns into "Happening now" at the start.
 - **Team access (owner only):** Team access → invite by email, choose a role (Admin, Editor, Reporter). Change or remove any time.
 - **Competitions:** add leagues/cups, set the order, men/women, logo, seasons and the season start date (homepage countdown).
 - **National teams:** Players → tick *In the Nepal squad* + shirt number. Opponents (India etc.) go in Teams & clubs → National teams.

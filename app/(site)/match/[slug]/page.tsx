@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { connection } from "next/server";
 import type { Metadata } from "next";
 import { jsonLd } from "@/lib/site";
@@ -12,22 +12,23 @@ import PotmVote, { type Candidate } from "@/components/PotmVote";
 import YouTube from "@/components/YouTube";
 import { StatusPill } from "@/components/MatchCard";
 import { Empty, Section, Skeleton } from "@/components/ui";
-import { getHeadToHead, getMatch, getMatchEvents, type EventRow, type MatchRow } from "@/lib/queries";
+import { getHeadToHead, getMatchByKey, getMatchEvents, getShootout, matchHref, type EventRow, type Kick, type MatchRow } from "@/lib/queries";
 import { cardStatus, EVENT_LABEL, formatDay, formatKickoff, formatMonth } from "@/lib/format";
+import { addedFor } from "@/lib/clock";
 
-export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
-  const { id } = await params;
-  const m = Number.isInteger(Number(id)) ? await getMatch(Number(id)) : null;
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  const { slug } = await params;
+  const m = await getMatchByKey(slug);
   if (!m) return { title: "Match not found", robots: { index: false } };
   const played = m.status === "finished" || m.status === "live" || m.status === "halftime";
   const title = played
     ? `${m.home.name} ${m.home_score}–${m.away_score} ${m.away.name}`
     : `${m.home.name} vs ${m.away.name}`;
   const description = `${title} · ${m.season.competition.name}${m.round ? ` round ${m.round}` : ""} · ${formatDay(m.kickoff_at)}. Live score, goals, timeline and stats.`;
-  return { title: `${title} — ${m.season.competition.short_name ?? m.season.competition.name}`, description, alternates: { canonical: `/match/${m.id}` }, openGraph: { title, description, url: `/match/${m.id}` } };
+  return { title: `${title} — ${m.season.competition.short_name ?? m.season.competition.name}`, description, alternates: { canonical: matchHref(m) }, openGraph: { title, description, url: matchHref(m) } };
 }
 
-export default function MatchPage({ params }: { params: Promise<{ id: string }> }) {
+export default function MatchPage({ params }: { params: Promise<{ slug: string }> }) {
   return (
     <main>
       <Suspense fallback={<div className="h-[320px] animate-pulse bg-ink" />}>
@@ -37,17 +38,17 @@ export default function MatchPage({ params }: { params: Promise<{ id: string }> 
   );
 }
 
-async function MatchCentre({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params;
+async function MatchCentre({ params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params;
   await connection();
-  const matchId = Number(id);
-  if (!Number.isInteger(matchId)) notFound();
-
-  const match = await getMatch(matchId);
+  const match = await getMatchByKey(slug);
   if (!match) notFound();
+  // Old links like /match/3 move to the readable address
+  if (/^\d+$/.test(slug) && match.slug) permanentRedirect(`/match/${match.slug}`);
+  const matchId = match.id;
 
   const status = cardStatus(match.status);
-  const events = await getMatchEvents(matchId);
+  const [events, kicks] = await Promise.all([getMatchEvents(matchId), getShootout(matchId)]);
   const goals = events.filter((e) => e.type === "goal" || e.type === "penalty" || e.type === "own_goal");
 
   return (
@@ -68,7 +69,9 @@ async function MatchCentre({ params }: { params: Promise<{ id: string }> }) {
         <div className="mx-auto max-w-3xl">
           <p className="text-center label-caps opacity-80">
             {match.season.competition.name}
-            {match.stage ? ` · ${match.stage}` : match.round ? ` · Round ${match.round}` : ""}
+            {match.phase && match.phase.type !== "league" && match.phase.type !== "friendly" ? ` · ${match.phase.name}` : ""}
+            {match.grp ? ` · ${match.grp.name}` : ""}
+            {match.round_name ? ` · ${match.round_name}` : match.round && !match.grp ? ` · Round ${match.round}` : ""}
             {match.venue ? ` · ${match.venue}` : ""}
           </p>
 
@@ -87,9 +90,16 @@ async function MatchCentre({ params }: { params: Promise<{ id: string }> }) {
             <TeamBlock club={match.away} />
           </div>
 
+          {addedFor(match) ? (
+            <p className="mt-3 text-center label-caps text-brand">+{addedFor(match)} min added</p>
+          ) : null}
+
           {match.home_pens != null && match.away_pens != null && (
-            <p className="mt-3 text-center label-caps opacity-80">Penalties {match.home_pens} – {match.away_pens}</p>
+            <p className="mt-3 text-center font-display text-xl font-semibold">
+              {match.home_pens > match.away_pens ? match.home.name : match.away.name} win {Math.max(match.home_pens, match.away_pens)}–{Math.min(match.home_pens, match.away_pens)} on penalties
+            </p>
           )}
+          {kicks.length > 0 && <Shootout kicks={kicks} match={match} />}
 
           {goals.length > 0 && (
             <div className="mt-5 grid grid-cols-2 gap-6 text-sm opacity-80">
@@ -253,7 +263,7 @@ async function HeadToHead({ match }: { match: MatchRow }) {
         ))}
       </div>
       {list.map((m) => (
-        <Link key={m.id} href={`/match/${m.id}`} className="block border-b border-line px-4 py-2.5 last:border-b-0 hover:bg-page">
+        <Link key={m.id} href={matchHref(m)} className="block border-b border-line px-4 py-2.5 last:border-b-0 hover:bg-page">
           <p className="text-xs text-ink-soft">{formatMonth(m.kickoff_at)} · {m.season.competition.name}</p>
           <div className="flex items-center gap-2">
             <span className="flex-1 truncate">{m.home.name}</span>
@@ -262,6 +272,30 @@ async function HeadToHead({ match }: { match: MatchRow }) {
           </div>
         </Link>
       ))}
+    </div>
+  );
+}
+
+// Penalty shootout, kick by kick: ● scored ○ missed
+function Shootout({ kicks, match }: { kicks: Kick[]; match: MatchRow }) {
+  const side = (clubId: number) => kicks.filter((k) => k.club_id === clubId);
+  return (
+    <div className="mx-auto mt-4 max-w-md rounded-lg bg-white/5 p-4">
+      <p className="mb-3 text-center label-caps opacity-70">Penalty shootout</p>
+      <div className="grid grid-cols-2 gap-6 text-sm">
+        {[match.home, match.away].map((team, i) => (
+          <div key={team.id} className={i ? "text-right" : ""}>
+            <div className={`mb-2 flex gap-1.5 ${i ? "justify-end" : ""}`}>
+              {side(team.id).map((k) => (
+                <span key={k.id} title={k.scored ? "Scored" : "Missed"} className={`size-3.5 rounded-full ${k.scored ? "bg-win" : "border-2 border-brand"}`} />
+              ))}
+            </div>
+            {side(team.id).map((k) => (
+              <p key={k.id} className={k.scored ? "" : "opacity-60 line-through"}>{k.player?.name ?? k.player_name ?? "Penalty"} {k.scored ? "✓" : "✗"}</p>
+            ))}
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

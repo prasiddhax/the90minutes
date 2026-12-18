@@ -11,7 +11,7 @@ export default function MobileMenu({ nepal, competitions }: { nepal: { href: str
   const [lastPath, setLastPath] = useState(pathname);
   if (pathname !== lastPath) { setLastPath(pathname); setOpen(false); } // close after navigating
 
-  const main = [["/", "Home"], ["/news", "News"], ["/fixtures", "Fixtures"], ["/table", "Tables"], ["/clubs", "Clubs"], ["/stats", "Stats"]];
+  const main = [["/", "Home"], ["/news", "News"], ["/fixtures", "Fixtures"], ["/table", "Tables"], ["/clubs", "Clubs"], ["/players", "Players"], ["/stats", "Stats"]];
 
   return (
     <>

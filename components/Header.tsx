@@ -33,6 +33,7 @@ export default function Header() {
             <DropItem href="/competitions">All competitions →</DropItem>
           </Dropdown>
           <NavLink href="/clubs">Clubs</NavLink>
+          <NavLink href="/players">Players</NavLink>
           <NavLink href="/stats">Stats</NavLink>
           <SearchIcon />
         </nav>

@@ -20,6 +20,7 @@ export default function LiveRefresh({ matchId }: { matchId?: number }) {
       .channel(`live-${matchId ?? "all"}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "matches", ...(matchId ? { filter: `id=eq.${matchId}` } : {}) }, refresh)
       .on("postgres_changes", { event: "*", schema: "public", table: "match_events", ...(matchId ? { filter: `match_id=eq.${matchId}` } : {}) }, refresh)
+      .on("postgres_changes", { event: "*", schema: "public", table: "shootout_kicks", ...(matchId ? { filter: `match_id=eq.${matchId}` } : {}) }, refresh)
       .subscribe();
 
     return () => {

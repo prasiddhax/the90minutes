@@ -4,8 +4,10 @@ import type { StandingRow } from "@/lib/queries";
 
 type Mode = "full" | "compact" | "form";
 
-export default function StandingsTable({ rows, mode = "full", form, highlightClubId }: {
+export default function StandingsTable({ rows, mode = "full", form, highlightClubId, qualify = 1, relegate = 2 }: {
   rows: StandingRow[];
+  qualify?: number;   // top N shown green
+  relegate?: number;  // bottom N shown red
   mode?: Mode;
   form?: Map<number, string[]>;
   highlightClubId?: number;
@@ -36,13 +38,13 @@ export default function StandingsTable({ rows, mode = "full", form, highlightClu
 
       {rows.map((r, i) => {
         const pos = i + 1;
-        const zone = !anyPlayed ? "" : pos === 1 ? "font-semibold text-win" : pos > rows.length - 2 && rows.length >= 6 ? "font-semibold text-brand-dark" : "";
+        const zone = !anyPlayed ? "" : pos <= qualify ? "font-semibold text-win" : relegate && pos > rows.length - relegate && rows.length > relegate + qualify ? "font-semibold text-brand-dark" : "";
         const results = form?.get(r.club_id) ?? [];
         return (
           <Link
             key={r.club_id}
             href={`/clubs/${r.slug}`}
-            className={`flex items-center gap-1 border-b border-line px-3 py-2.5 last:border-b-0 hover:bg-page md:px-5 ${r.club_id === highlightClubId ? "bg-brand-subtle" : ""}`}
+            className={`flex items-center gap-1 border-b border-line px-3 py-2.5 last:border-b-0 hover:bg-page md:px-5 ${r.club_id === highlightClubId ? "bg-brand-subtle" : ""} ${anyPlayed && qualify && pos === qualify && rows.length > qualify ? "border-b-2 border-b-win/60" : ""}`}
           >
             <span className={`w-6 ${zone}`}>{pos}</span>
             <span className="mr-2"><Crest url={r.crest_url} name={r.name} size={20} /></span>

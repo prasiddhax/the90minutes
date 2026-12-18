@@ -8,7 +8,7 @@ import Crest from "@/components/Crest";
 import MatchCard from "@/components/MatchCard";
 import StandingsTable from "@/components/StandingsTable";
 import { AdSlot, Empty, Section, Skeleton } from "@/components/ui";
-import { getClub, getClubMatches, getClubPlayers, getCurrentSeason, getForm, getStandings, type Player } from "@/lib/queries";
+import { getClub, getClubMatches, getClubPlayers, getCurrentSeason, getForm, getSeasonTables, type Player, type StandingRow, type TableBlock } from "@/lib/queries";
 
 const POSITIONS = ["Goalkeeper", "Defender", "Midfielder", "Forward"];
 
@@ -42,13 +42,16 @@ async function ClubView({ params }: { params: Promise<{ slug: string }> }) {
   if (!club) notFound();
 
   const season = await getCurrentSeason();
-  const [players, matches, standings, form] = await Promise.all([
+  const [players, matches, blocks, form] = await Promise.all([
     getClubPlayers(club.id),
     getClubMatches(club.id),
-    season ? getStandings(season.id) : Promise.resolve([]),
+    season ? getSeasonTables(season.id).then((t) => t.blocks) : Promise.resolve([] as TableBlock[]),
     season ? getForm(season.id) : Promise.resolve(new Map<number, string[]>()),
   ]);
 
+  // The table this club appears in (league phase, or its group)
+  const block = blocks.find((b) => b.rows.some((r) => r.club_id === club.id));
+  const standings: StandingRow[] = block?.rows ?? [];
   const pos = standings.findIndex((r) => r.club_id === club.id);
   const row = standings[pos];
   const next = matches.find((m) => m.status === "scheduled" || m.status === "live" || m.status === "halftime");
@@ -114,7 +117,7 @@ async function ClubView({ params }: { params: Promise<{ slug: string }> }) {
             {standings.length > 0 && (
               <Section title="Table" link={{ href: "/table", label: "Full table" }}>
                 <Suspense fallback={<Skeleton height={300} />}>
-                  <StandingsTable rows={standings} mode="compact" highlightClubId={club.id} />
+                  <StandingsTable rows={standings} mode="compact" highlightClubId={club.id} qualify={block?.stage.qualify_count || 1} relegate={block?.stage.relegate_count ?? 0} />
                 </Suspense>
               </Section>
             )}
