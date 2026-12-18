@@ -5,7 +5,7 @@ import { connection } from "next/server";
 import Crest from "@/components/Crest";
 import CompetitionChips from "@/components/views/CompetitionChips";
 import { Chips, Empty, PageTitle, Skeleton } from "@/components/ui";
-import { getCompetitionTeamIds, getCompetitions, getCurrentSeason, getPlayersDirectory, getSquad, getNationalTeam } from "@/lib/queries";
+import { getClubs, getCompetitionTeamIds, getCompetitions, getCurrentSeason, getPlayersDirectory, getSquad, getNationalTeam } from "@/lib/queries";
 
 export const metadata: Metadata = {
   title: "Players",
@@ -29,12 +29,14 @@ export default function PlayersPage({ searchParams }: { searchParams: Params }) 
 
 async function Directory({ searchParams }: { searchParams: Params }) {
   const { c, pos, q, team } = await searchParams;
+  const activeTeam = team;
   await connection();
   const comps = await getCompetitions();
   const comp = comps.find((x) => x.slug === c);
 
   // Which teams' players to show
   let players;
+  let clubChoices: { id: number; name: string; crest_url: string | null }[] = [];
   if (comp?.type === "international") {
     const national = await getNationalTeam(comp.gender);
     players = national ? (await getSquad(national.id)).map((p) => ({ ...p, club_id: p.club?.id ?? null, gender: comp.gender })) : [];
@@ -46,23 +48,38 @@ async function Directory({ searchParams }: { searchParams: Params }) {
       const season = await getCurrentSeason(comp.slug);
       teamIds = season ? await getCompetitionTeamIds(season.id) : [];
     }
+    const allClubs = await getClubs();
+    clubChoices = teamIds ? allClubs.filter((cl) => teamIds!.includes(cl.id)) : allClubs;
     if (team) teamIds = (teamIds ?? [Number(team)]).filter((id) => id === Number(team));
     players = await getPlayersDirectory({ teamIds, position: pos, q });
   }
 
   const keep = (extra: Record<string, string | undefined>) => {
-    const p = new URLSearchParams(Object.entries({ c, pos, q, ...extra }).filter(([, v]) => v) as [string, string][]);
+    const p = new URLSearchParams(Object.entries({ c, pos, q, team: activeTeam, ...extra }).filter(([, v]) => v) as [string, string][]);
     return `/players${p.toString() ? `?${p}` : ""}`;
   };
 
   return (
     <>
       <CompetitionChips comps={comps} active={c} base="/players" allLabel="All players" extra={pos ? `&pos=${pos}` : ""} />
+      {clubChoices.length > 0 && (
+        <div className="mt-3 -mx-4 overflow-x-auto px-4 md:mx-0 md:px-0">
+          <div className="flex gap-2 pb-1">
+            <Link href={keep({ team: undefined })} className={`shrink-0 rounded-full border px-3 py-1.5 label-caps transition ${!team ? "border-ink bg-ink text-white" : "border-line bg-surface hover:border-ink-soft"}`}>All clubs</Link>
+            {clubChoices.map((cl) => (
+              <Link key={cl.id} href={keep({ team: String(cl.id) })} className={`flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 label-caps transition ${String(cl.id) === team ? "border-ink bg-ink text-white" : "border-line bg-surface hover:border-ink-soft"}`}>
+                <Crest url={cl.crest_url} name={cl.name} size={16} />{cl.name}
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
       <div className="mt-3 flex flex-wrap items-center gap-3">
         <Chips items={[{ href: keep({ pos: undefined }), label: "All positions", active: !pos }, ...POSITIONS.map((p) => ({ href: keep({ pos: p }), label: `${p}s`, active: p === pos }))]} />
         <form action="/players" className="ml-auto flex gap-2">
           {c && <input type="hidden" name="c" value={c} />}
           {pos && <input type="hidden" name="pos" value={pos} />}
+          {team && <input type="hidden" name="team" value={team} />}
           <input name="q" defaultValue={q} placeholder="Search player…" className="field w-56" />
         </form>
       </div>
