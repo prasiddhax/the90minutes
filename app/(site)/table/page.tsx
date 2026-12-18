@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import SeasonTables from "@/components/views/SeasonTables";
 import CompetitionChips from "@/components/views/CompetitionChips";
-import { Chips, Empty, PageTitle, Skeleton } from "@/components/ui";
+import { Empty, PageTitle, Segmented, Skeleton } from "@/components/ui";
 import { getCompetitions, getCurrentSeason, getForm, getSeasonTables } from "@/lib/queries";
 
 export const metadata: Metadata = { title: "League tables", description: "Live Nepali football league tables: Nepal Football League, A Division, women’s league and more — points, goal difference and form.", alternates: { canonical: "/table" } };
@@ -34,14 +34,16 @@ async function FullTable({ searchParams }: { searchParams: Params }) {
 
   return (
     <>
-      <CompetitionChips comps={leagues} active={season.competition.slug} base="/table" extra={isForm ? "&view=form" : ""} />
-      <div className="mb-4 mt-4 flex items-center justify-between gap-3">
-        <Chips items={[
+      <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+        <div className="w-full sm:w-80">
+          <CompetitionChips comps={leagues} active={season.competition.slug} base="/table" extra={isForm ? "&view=form" : ""} />
+        </div>
+        <Segmented items={[
           { href: `/table?${keep.slice(1)}`, label: "Table", active: !isForm },
           { href: `/table?view=form${keep}`, label: "Form", active: isForm },
         ]} />
-        <span className="label-caps text-ink-soft">{season.competition.name} · {season.name}</span>
       </div>
+      <p className="mb-3 label-caps text-ink-soft">{season.competition.name} · {season.name}</p>
       <SeasonTables stages={stages} blocks={blocks} matches={matches} mode={isForm ? "form" : "full"} form={form} />
     </>
   );

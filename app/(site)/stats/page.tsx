@@ -3,7 +3,8 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import LeadersList from "@/components/views/LeadersList";
 import CompetitionChips from "@/components/views/CompetitionChips";
-import { AdSlot, Chips, PageTitle, Skeleton } from "@/components/ui";
+import { AdSlot, PageTitle, Segmented, Skeleton, Tabs } from "@/components/ui";
+import FilterSelect from "@/components/filters/FilterSelect";
 import { getCompetitions, getCurrentSeason, getLeaders, type LeaderKind } from "@/lib/queries";
 
 export const metadata: Metadata = {
@@ -44,23 +45,27 @@ async function Leaders({ searchParams }: { searchParams: Params }) {
 
   return (
     <>
-      <Chips items={[
-        { href: link({ g: "", c: "" }), label: "Men & women", active: !gender },
-        { href: link({ g: "men", c: "" }), label: "Men", active: gender === "men" },
-        { href: link({ g: "women", c: "" }), label: "Women", active: gender === "women" },
-      ]} />
-      <div className="mt-3 flex flex-wrap gap-2">
-        <CompetitionChips comps={comps} active={c} base="/stats" allLabel="All competitions" extra={`&type=${kind}${allTime ? "&scope=alltime" : ""}${gender ? `&g=${gender}` : ""}`} />
-        <Chips items={[{ href: link({ c: "national", scope: "" }), label: gender === "women" ? "Nepal Women" : gender === "men" ? "Nepal Men" : "National team", active: national }]} />
-      </div>
-      <div className="mt-3 flex flex-wrap items-center gap-3">
-        <Chips items={(Object.keys(TABS) as LeaderKind[]).map((k) => ({ href: link({ type: k }), label: TABS[k], active: k === kind }))} />
-        <div className="ml-auto">
-          <Chips items={[
+      <div className="grid grid-cols-2 gap-3 md:flex md:items-end">
+        <div className="md:w-48">
+          <FilterSelect label="Players" options={[
+            { href: link({ g: "", c: "" }), label: "Men & women", active: !gender },
+            { href: link({ g: "men", c: "" }), label: "Men", active: gender === "men" },
+            { href: link({ g: "women", c: "" }), label: "Women", active: gender === "women" },
+          ]} />
+        </div>
+        <div className="md:w-72">
+          <CompetitionChips comps={comps} active={c} base="/stats" allLabel="All competitions" extra={`&type=${kind}${allTime ? "&scope=alltime" : ""}${gender ? `&g=${gender}` : ""}`}
+            more={[{ href: link({ c: "national", scope: "" }), label: gender === "women" ? "Nepal Women — all matches" : gender === "men" ? "Nepal Men — all matches" : "Nepal — all national team matches", active: national, group: "National teams" }]} />
+        </div>
+        <div className="col-span-2 md:ml-auto">
+          <Segmented items={[
             { href: link({ scope: "" }), label: c && !national ? "This season" : "All seasons", active: !allTime },
             { href: link({ scope: "alltime" }), label: "All-time", active: allTime },
           ]} />
         </div>
+      </div>
+      <div className="mt-6">
+        <Tabs items={(Object.keys(TABS) as LeaderKind[]).map((k) => ({ href: link({ type: k }), label: TABS[k], active: k === kind }))} />
       </div>
       <p className="mt-4 label-caps text-ink-soft">
         {gender === "women" ? "Women · " : gender === "men" ? "Men · " : ""}{national ? "National team · all international matches" : season ? season.competition.name : "All competitions"} · {allTime ? "All-time" : season ? season.name : "Every season on record"}

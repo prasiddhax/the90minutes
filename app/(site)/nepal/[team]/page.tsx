@@ -7,7 +7,7 @@ import Crest from "@/components/Crest";
 import MatchCard from "@/components/MatchCard";
 import LiveRefresh from "@/components/LiveRefresh";
 import { NewsCardCompact } from "@/components/NewsCard";
-import { Chips, Empty, Section, Skeleton } from "@/components/ui";
+import { Empty, Section, Skeleton, Tabs } from "@/components/ui";
 import { getClubMatches, getLatestArticles, getNationalTeam, getSquad } from "@/lib/queries";
 
 const POSITIONS = ["Goalkeeper", "Defender", "Midfielder", "Forward"];
@@ -64,7 +64,7 @@ async function View({ params }: { params: Promise<{ team: string }> }) {
 
       <div className="mx-auto max-w-6xl px-4 md:px-6">
         <div className="pt-4">
-          <Chips items={[
+          <Tabs items={[
             { href: "/nepal/men", label: "Men", active: key === "men" },
             { href: "/nepal/women", label: "Women", active: key === "women" },
           ]} />

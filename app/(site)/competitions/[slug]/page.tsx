@@ -6,7 +6,7 @@ import SeasonTables from "@/components/views/SeasonTables";
 import FixtureList from "@/components/views/FixtureList";
 import LeadersList from "@/components/views/LeadersList";
 import { NewsCardCompact } from "@/components/NewsCard";
-import { Chips, Empty, PageTitle, Section, Skeleton } from "@/components/ui";
+import { Tabs, Empty, PageTitle, Section, Skeleton } from "@/components/ui";
 import type { Metadata } from "next";
 import { getCompetition, getCurrentSeason, getLatestArticles, getLeaders, getSeasonTables } from "@/lib/queries";
 
@@ -51,7 +51,7 @@ async function View({ params, searchParams }: Props) {
   return (
     <>
       <PageTitle eyebrow={`${comp.gender === "women" ? "Women" : "Men"} · ${season.name}`} title={comp.name} />
-      <Chips items={tabs.map((t) => ({ href: `/competitions/${slug}?tab=${t.key}`, label: t.label, active: t.key === tab }))} />
+      <Tabs items={tabs.map((t) => ({ href: `/competitions/${slug}?tab=${t.key}`, label: t.label, active: t.key === tab }))} />
 
       <div className="mt-6 md:grid md:grid-cols-[1fr_340px] md:gap-10">
         <div>

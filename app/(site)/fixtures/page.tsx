@@ -4,7 +4,7 @@ import { connection } from "next/server";
 import LiveRefresh from "@/components/LiveRefresh";
 import FixtureList from "@/components/views/FixtureList";
 import CompetitionChips from "@/components/views/CompetitionChips";
-import { Chips, PageTitle, Skeleton } from "@/components/ui";
+import { PageTitle, Skeleton, Tabs } from "@/components/ui";
 import { getCompetitions, getCurrentSeason, getMatchesBetween, getSeasonMatches, type MatchRow } from "@/lib/queries";
 
 export const metadata: Metadata = { title: "Fixtures & results", description: "Nepali football fixtures, kick-off times (Nepal time), live scores and results for every competition.", alternates: { canonical: "/fixtures" } };
@@ -42,9 +42,11 @@ async function AllFixtures({ searchParams }: { searchParams: Params }) {
   return (
     <>
       <LiveRefresh />
-      <CompetitionChips comps={comps} active={c} base="/fixtures" extra={show ? `&show=${show}` : ""} allLabel="All competitions" />
-      <div className="mt-3">
-        <Chips items={[
+      <div className="max-w-sm">
+        <CompetitionChips comps={comps} active={c} base="/fixtures" extra={show ? `&show=${show}` : ""} allLabel="All competitions" />
+      </div>
+      <div className="mt-5">
+        <Tabs items={[
           { href: `/fixtures${keep ? `?${keep.slice(1)}` : ""}`, label: "All", active: !show },
           { href: `/fixtures?show=upcoming${keep}`, label: "Upcoming", active: show === "upcoming" },
           { href: `/fixtures?show=results${keep}`, label: "Results", active: show === "results" },

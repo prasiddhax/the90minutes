@@ -49,14 +49,39 @@ export function Empty({ title, text, link }: { title?: string; text?: string; li
   );
 }
 
-export function Chips({ items }: { items: { href: string; label: string; active: boolean }[] }) {
+type TabItem = { href: string; label: string; active: boolean };
+
+// Underlined tabs — the main way to switch views on a page
+export function Tabs({ items }: { items: TabItem[] }) {
   return (
-    <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:px-0">
+    <nav className="-mx-4 overflow-x-auto border-b border-line px-4 md:mx-0 md:px-0">
+      <div className="flex gap-6">
+        {items.map((c) => (
+          <Link
+            key={c.href}
+            href={c.href}
+            scroll={false}
+            aria-current={c.active ? "page" : undefined}
+            className={`-mb-px shrink-0 border-b-[3px] pb-2.5 pt-1 font-display text-[15px] font-semibold uppercase tracking-wide transition ${c.active ? "border-brand text-ink" : "border-transparent text-ink-soft hover:text-ink"}`}
+          >
+            {c.label}
+          </Link>
+        ))}
+      </div>
+    </nav>
+  );
+}
+
+// Small two/three-way switch, e.g. This season | All-time
+export function Segmented({ items }: { items: TabItem[] }) {
+  return (
+    <div className="inline-flex shrink-0 rounded-lg bg-line/60 p-1">
       {items.map((c) => (
         <Link
           key={c.href}
           href={c.href}
-          className={`shrink-0 rounded-full px-3.5 py-1.5 label-caps ${c.active ? "bg-ink text-white" : "border border-line bg-surface text-ink"}`}
+          scroll={false}
+          className={`rounded-md px-3 py-1.5 font-display text-sm font-semibold uppercase tracking-wide transition ${c.active ? "bg-surface text-ink shadow-sm" : "text-ink-soft hover:text-ink"}`}
         >
           {c.label}
         </Link>
@@ -64,6 +89,9 @@ export function Chips({ items }: { items: { href: string; label: string; active:
     </div>
   );
 }
+
+// Kept for older imports
+export const Chips = Tabs;
 
 export function AdSlot({ height = 250 }: { height?: number }) {
   return (

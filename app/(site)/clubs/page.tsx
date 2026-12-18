@@ -44,7 +44,7 @@ async function ClubDirectory({ searchParams }: { searchParams: Params }) {
 
   return (
     <>
-      <CompetitionChips comps={comps} active={c} base="/clubs" allLabel="All clubs" />
+      <div className="max-w-sm"><CompetitionChips comps={comps} active={c} base="/clubs" allLabel="All clubs" /></div>
       <div className="mt-6 space-y-10">
         {sections.length === 0 && <Empty text="No clubs in this competition yet. Add them in Admin → Competitions → Teams." />}
         {sections.map((s) => (

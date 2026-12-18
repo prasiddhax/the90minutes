@@ -4,7 +4,8 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import Crest from "@/components/Crest";
 import CompetitionChips from "@/components/views/CompetitionChips";
-import { Chips, Empty, PageTitle, Skeleton } from "@/components/ui";
+import { Empty, PageTitle, Skeleton, Tabs } from "@/components/ui";
+import FilterSelect from "@/components/filters/FilterSelect";
 import { getClubs, getCompetitionTeamIds, getCompetitions, getCurrentSeason, getPlayersDirectory, getSquad, getNationalTeam } from "@/lib/queries";
 
 export const metadata: Metadata = {
@@ -61,27 +62,24 @@ async function Directory({ searchParams }: { searchParams: Params }) {
 
   return (
     <>
-      <CompetitionChips comps={comps} active={c} base="/players" allLabel="All players" extra={pos ? `&pos=${pos}` : ""} />
-      {clubChoices.length > 0 && (
-        <div className="mt-3 -mx-4 overflow-x-auto px-4 md:mx-0 md:px-0">
-          <div className="flex gap-2 pb-1">
-            <Link href={keep({ team: undefined })} className={`shrink-0 rounded-full border px-3 py-1.5 label-caps transition ${!team ? "border-ink bg-ink text-white" : "border-line bg-surface hover:border-ink-soft"}`}>All clubs</Link>
-            {clubChoices.map((cl) => (
-              <Link key={cl.id} href={keep({ team: String(cl.id) })} className={`flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 label-caps transition ${String(cl.id) === team ? "border-ink bg-ink text-white" : "border-line bg-surface hover:border-ink-soft"}`}>
-                <Crest url={cl.crest_url} name={cl.name} size={16} />{cl.name}
-              </Link>
-            ))}
-          </div>
+      <div className="grid gap-3 sm:grid-cols-2 md:flex md:items-end">
+        <div className="md:w-72">
+          <CompetitionChips comps={comps} active={c} base="/players" allLabel="All competitions" extra={pos ? `&pos=${pos}` : ""} />
         </div>
-      )}
-      <div className="mt-3 flex flex-wrap items-center gap-3">
-        <Chips items={[{ href: keep({ pos: undefined }), label: "All positions", active: !pos }, ...POSITIONS.map((p) => ({ href: keep({ pos: p }), label: `${p}s`, active: p === pos }))]} />
-        <form action="/players" className="ml-auto flex gap-2">
+        {clubChoices.length > 0 && (
+          <div className="md:w-64">
+            <FilterSelect label="Club" options={[{ href: keep({ team: undefined }), label: "All clubs", active: !team }, ...clubChoices.map((cl) => ({ href: keep({ team: String(cl.id) }), label: cl.name, active: String(cl.id) === team }))]} />
+          </div>
+        )}
+        <form action="/players" className="sm:col-span-2 md:ml-auto md:w-64">
           {c && <input type="hidden" name="c" value={c} />}
           {pos && <input type="hidden" name="pos" value={pos} />}
           {team && <input type="hidden" name="team" value={team} />}
-          <input name="q" defaultValue={q} placeholder="Search player…" className="field w-56" />
+          <input name="q" defaultValue={q} placeholder="Search player…" className="field w-full" />
         </form>
+      </div>
+      <div className="mt-6">
+        <Tabs items={[{ href: keep({ pos: undefined }), label: "All", active: !pos }, ...POSITIONS.map((p) => ({ href: keep({ pos: p }), label: `${p}s`, active: p === pos }))]} />
       </div>
 
       <p className="mt-4 label-caps text-ink-soft">{players.length} player{players.length === 1 ? "" : "s"}{comp ? ` · ${comp.name}` : ""}</p>

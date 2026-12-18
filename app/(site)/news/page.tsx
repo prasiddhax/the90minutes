@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { NewsCardCompact, NewsCardLarge } from "@/components/NewsCard";
-import { AdSlot, Chips, Empty, PageTitle, Section, Skeleton } from "@/components/ui";
+import { AdSlot, Tabs, Empty, PageTitle, Section, Skeleton } from "@/components/ui";
 import { getCategories, getLatestArticles } from "@/lib/queries";
 
 export const metadata: Metadata = { title: "Nepali football news", description: "The latest Nepali football news: match reports, transfers, interviews and the Nepal national teams.", alternates: { canonical: "/news" } };
@@ -31,7 +31,7 @@ async function NewsList({ searchParams }: { searchParams: Params }) {
 
   return (
     <>
-      <Chips items={[
+      <Tabs items={[
         { href: "/news", label: "All", active: !category },
         ...categories.map((c) => ({ href: `/news?category=${encodeURIComponent(c)}`, label: c, active: c === category })),
       ]} />
