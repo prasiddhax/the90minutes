@@ -5,7 +5,7 @@ export type ASeason = { id: number; competition_id: number; name: string; slug: 
 export type AMatch = {
   id: number; season_id: number; round: number | null; kickoff_at: string; venue: string | null;
   status: "scheduled" | "live" | "halftime" | "finished" | "postponed"; minute: number | null;
-  home_score: number; away_score: number; highlights_url: string | null;
+  home_score: number; away_score: number; highlights_url: string | null; stream_url: string | null; ticket_url: string | null;
   period: import("@/lib/clock").Period; period_started_at: string | null; clock_offset: number;
   home_pens: number | null; away_pens: number | null; stage: string | null;
   slug: string | null; round_name: string | null; stage_id: number | null; group_id: number | null;

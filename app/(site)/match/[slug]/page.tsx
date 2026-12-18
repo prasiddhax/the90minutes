@@ -113,6 +113,21 @@ async function MatchCentre({ params }: { params: Promise<{ slug: string }> }) {
               <Countdown target={match.kickoff_at} title="Until kick-off" compact />
             </div>
           )}
+
+          {((match.stream_url && status !== "finished") || (match.ticket_url && status === "upcoming")) && (
+            <div className="mt-6 flex flex-wrap justify-center gap-3">
+              {match.stream_url && status !== "finished" && (
+                <a href={match.stream_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-md bg-brand px-5 py-3 font-display text-lg font-semibold uppercase tracking-wide text-white transition hover:brightness-110">
+                  <span aria-hidden>▶</span> {status === "live" ? "Watch live now" : "Watch live"}
+                </a>
+              )}
+              {match.ticket_url && status === "upcoming" && (
+                <a href={match.ticket_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-md border border-white/40 px-5 py-3 font-display text-lg font-semibold uppercase tracking-wide text-white transition hover:bg-white hover:text-ink">
+                  <span aria-hidden>🎟</span> Book your tickets
+                </a>
+              )}
+            </div>
+          )}
         </div>
       </section>
 

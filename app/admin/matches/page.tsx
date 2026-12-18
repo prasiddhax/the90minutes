@@ -14,7 +14,7 @@ export default function MatchesAdmin() {
   const [compId, setCompId] = useState<number | null>(null);
   const [round, setRound] = useState<number | "all">("all");
   const [adding, setAdding] = useState(false);
-  const [form, setForm] = useState({ round: "1", home: "", away: "", kickoff: "", venue: "", stage: "", group: "", roundName: "" });
+  const [form, setForm] = useState({ round: "1", home: "", away: "", kickoff: "", venue: "", stream: "", tickets: "", stage: "", group: "", roundName: "" });
   const [stages, setStages] = useState<AStage[]>([]);
   const [groups, setGroups] = useState<AGroup[]>([]);
   const toast = useToast();
@@ -62,13 +62,15 @@ export default function MatchesAdmin() {
       away_club_id: Number(form.away),
       kickoff_at: fromLocalInput(form.kickoff),
       venue: form.venue || null,
+      stream_url: form.stream.trim() || null,
+      ticket_url: form.tickets.trim() || null,
       stage_id: form.stage ? Number(form.stage) : null,
       group_id: form.group ? Number(form.group) : null,
       round_name: form.roundName || null,
     });
     if (error) return toast.show(error.message, false);
     toast.show("Match added");
-    setForm({ ...form, home: "", away: "" }); // keep round, date and venue for quick entry
+    setForm({ ...form, home: "", away: "", stream: "", tickets: "" }); // keep round, date and venue for quick entry
     load();
   }
 
@@ -128,6 +130,8 @@ export default function MatchesAdmin() {
             </div>
             <Label label="Kick-off (Nepal time)"><input className="field" type="datetime-local" required value={form.kickoff} onChange={(e) => setForm({ ...form, kickoff: e.target.value })} /></Label>
             <div className="md:col-span-4"><Label label="Venue"><input className="field" value={form.venue} onChange={(e) => setForm({ ...form, venue: e.target.value })} placeholder="e.g. Dasharath Stadium" /></Label></div>
+            <div className="md:col-span-3"><Label label="Stream link (optional)"><input className="field" type="url" value={form.stream} onChange={(e) => setForm({ ...form, stream: e.target.value })} placeholder="https://youtube.com/live/… or TV channel page" /></Label></div>
+            <div className="md:col-span-3"><Label label="Book your tickets link (optional)"><input className="field" type="url" value={form.tickets} onChange={(e) => setForm({ ...form, tickets: e.target.value })} placeholder="https://… ticket seller page" /></Label></div>
             <div className="flex items-end md:col-span-2"><Btn kind="dark" className="w-full">Add match</Btn></div>
           </form>
         </Card>

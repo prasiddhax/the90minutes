@@ -25,6 +25,8 @@ export type MatchRow = {
   home_score: number;
   away_score: number;
   highlights_url: string | null;
+  stream_url: string | null;
+  ticket_url: string | null;
   period: import("@/lib/clock").Period;
   period_started_at: string | null;
   clock_offset: number;
@@ -149,7 +151,7 @@ export const matchHref = (m: { id: number; slug: string | null }) => `/match/${m
 const CLUB = "id, name, slug, crest_url, team_type";
 const COMP = "id, name, slug, short_name, type, gender, logo_url, sort_order, is_active";
 const MATCH_FIELDS = `
-  id, round, kickoff_at, venue, status, minute, home_score, away_score, highlights_url, home_club_id, away_club_id,
+  id, round, kickoff_at, venue, status, minute, home_score, away_score, highlights_url, stream_url, ticket_url, home_club_id, away_club_id,
   period, period_started_at, clock_offset, home_pens, away_pens, stage, slug, round_name, stage_id, group_id,
   added_1h, added_2h, added_et1, added_et2,
   phase:stages(id, name, type), grp:groups(id, name),

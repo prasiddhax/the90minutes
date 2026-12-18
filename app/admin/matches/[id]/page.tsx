@@ -39,7 +39,7 @@ export default function LiveEntry() {
   const [match, setMatch] = useState<AMatch | null>(null);
   const [players, setPlayers] = useState<APlayer[]>([]);
   const [events, setEvents] = useState<AEvent[]>([]);
-  const [details, setDetails] = useState({ round: "", stage: "", kickoff: "", venue: "", highlights: "", stageId: "", groupId: "", roundName: "" });
+  const [details, setDetails] = useState({ round: "", stage: "", kickoff: "", venue: "", stream: "", tickets: "", highlights: "", stageId: "", groupId: "", roundName: "" });
   const [stages, setStages] = useState<AStage[]>([]);
   const [groups, setGroups] = useState<AGroup[]>([]);
   const [kicks, setKicks] = useState<KickRow[]>([]);
@@ -51,7 +51,7 @@ export default function LiveEntry() {
     if (!m) return;
     const match = m as AMatch;
     setMatch(match);
-    setDetails({ round: String(match.round ?? ""), stage: match.stage ?? "", kickoff: toLocalInput(match.kickoff_at), venue: match.venue ?? "", highlights: match.highlights_url ?? "",
+    setDetails({ round: String(match.round ?? ""), stage: match.stage ?? "", kickoff: toLocalInput(match.kickoff_at), venue: match.venue ?? "", stream: match.stream_url ?? "", tickets: match.ticket_url ?? "", highlights: match.highlights_url ?? "",
       stageId: match.stage_id ? String(match.stage_id) : "", groupId: match.group_id ? String(match.group_id) : "", roundName: match.round_name ?? "" });
     const { data: st } = await supabase.from("stages").select("*").eq("season_id", match.season_id).order("sort_order");
     setStages((st ?? []) as AStage[]);
@@ -154,6 +154,8 @@ export default function LiveEntry() {
       kickoff_at: fromLocalInput(details.kickoff) ?? match!.kickoff_at,
       venue: details.venue || null,
       highlights_url: details.highlights || null,
+      stream_url: details.stream.trim() || null,
+      ticket_url: details.tickets.trim() || null,
     }, "Match details saved");
   }
 
@@ -428,6 +430,8 @@ export default function LiveEntry() {
               )}
               <Label label="Kick-off (Nepal time)"><input className="field" type="datetime-local" value={details.kickoff} onChange={(e) => setDetails({ ...details, kickoff: e.target.value })} /></Label>
               <Label label="Venue"><input className="field" value={details.venue} onChange={(e) => setDetails({ ...details, venue: e.target.value })} /></Label>
+              <Label label="Stream link"><input className="field" type="url" value={details.stream} onChange={(e) => setDetails({ ...details, stream: e.target.value })} placeholder="https://youtube.com/live/…" /></Label>
+              <Label label="Book your tickets link"><input className="field" type="url" value={details.tickets} onChange={(e) => setDetails({ ...details, tickets: e.target.value })} placeholder="https://… ticket seller page" /></Label>
               <Label label="Highlights (YouTube link)"><input className="field" value={details.highlights} onChange={(e) => setDetails({ ...details, highlights: e.target.value })} placeholder="https://youtube.com/watch?v=…" /></Label>
               <div className="flex justify-between md:col-span-2">
                 <Btn type="button" kind="danger" onClick={deleteMatch}>Delete match</Btn>
