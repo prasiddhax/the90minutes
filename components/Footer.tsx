@@ -13,7 +13,7 @@ export default function Footer() {
           <a href={`mailto:${SITE.email}`} className="mt-1 block text-sm opacity-70 hover:opacity-100">{SITE.email}</a>
         </div>
         <div className="grid grid-cols-2 gap-8 text-sm md:grid-cols-3">
-          <Col title="Explore" items={[["News", "/news"], ["Fixtures", "/fixtures"], ["Tables", "/table"], ["Competitions", "/competitions"], ["Nepal", "/nepal/men"], ["Stats", "/stats"]]} />
+          <Col title="Explore" items={[["News", "/news"], ["Fixtures", "/fixtures"], ["Tables", "/table"], ["Competitions", "/competitions"], ["Nepal", "/nepal/men"], ["Stats", "/stats"], ["Auction", "/auction"]]} />
           <div className="space-y-2">
             <p className="label-caps">Follow</p>
             {SITE.social.map((s) => (

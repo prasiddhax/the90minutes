@@ -12,6 +12,7 @@ const NAV: [string, string, (r: Role) => boolean][] = [
   ["Matches & live", "/admin/matches", CAN.matches],
   ["News", "/admin/news", CAN.news],
   ["Countdowns", "/admin/countdowns", CAN.news],
+  ["Auction", "/admin/auction", () => true],
   ["Homepage", "/admin/homepage", CAN.manage],
   ["Teams & clubs", "/admin/clubs", CAN.manage],
   ["Players", "/admin/players", CAN.manage],
