@@ -24,6 +24,13 @@ export default function ArticleEditor() {
   const [a, setA] = useState<Draft>(EMPTY);
   const [comps, setComps] = useState<{ id: number; name: string }[]>([]);
   useEffect(() => { supabase.from("competitions").select("id, name").order("sort_order").then(({ data }) => setComps(data ?? [])); }, []);
+  const [clubs, setClubs] = useState<{ id: number; name: string }[]>([]);
+  const [tagged, setTagged] = useState<number[]>([]);
+  const [clubFilter, setClubFilter] = useState("");
+  useEffect(() => {
+    supabase.from("clubs").select("id, name").order("name").then(({ data }) => setClubs(data ?? []));
+    if (!isNew) supabase.from("article_clubs").select("club_id").eq("article_id", Number(id)).then(({ data }) => setTagged((data ?? []).map((r) => r.club_id as number)));
+  }, [id, isNew]);
   const [slugTouched, setSlugTouched] = useState(!isNew);
   const [saving, setSaving] = useState(false);
 
@@ -62,6 +69,10 @@ export default function ArticleEditor() {
       ? await supabase.from("articles").insert(row).select("id").single()
       : await supabase.from("articles").update(row).eq("id", Number(id)).select("id").single();
 
+    if (!error && data) {
+      await supabase.from("article_clubs").delete().eq("article_id", data.id);
+      if (tagged.length) await supabase.from("article_clubs").insert(tagged.map((club_id) => ({ article_id: data.id, club_id })));
+    }
     setSaving(false);
     if (error) return toast.show(error.code === "23505" ? "That web address (slug) is already used — change it." : error.message, false);
     setA({ ...a, ...row, standfirst: row.standfirst ?? "", body: row.body ?? "", cover_credit: row.cover_credit ?? "", youtube_url: row.youtube_url ?? "" });
@@ -122,6 +133,25 @@ export default function ArticleEditor() {
                   <option value="">— None —</option>
                   {comps.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                 </select>
+              </Label>
+              <Label label="Clubs in this story" hint="Shows the story on those clubs' pages">
+                <div>
+                  {tagged.length > 0 && (
+                    <div className="mb-2 flex flex-wrap gap-1.5">
+                      {tagged.map((cid) => (
+                        <button key={cid} type="button" onClick={() => setTagged(tagged.filter((x) => x !== cid))} className="rounded-full bg-ink px-2.5 py-1 text-xs text-white">{clubs.find((c) => c.id === cid)?.name} ✕</button>
+                      ))}
+                    </div>
+                  )}
+                  <input className="field" placeholder="Type to find a club…" value={clubFilter} onChange={(e) => setClubFilter(e.target.value)} />
+                  {clubFilter && (
+                    <div className="mt-1 max-h-40 overflow-y-auto rounded-md border border-line bg-surface">
+                      {clubs.filter((c) => !tagged.includes(c.id) && c.name.toLowerCase().includes(clubFilter.toLowerCase())).slice(0, 8).map((c) => (
+                        <button key={c.id} type="button" onClick={() => { setTagged([...tagged, c.id]); setClubFilter(""); }} className="block w-full px-3 py-2 text-left text-sm hover:bg-page">{c.name}</button>
+                      ))}
+                    </div>
+                  )}
+                </div>
               </Label>
               <Toggle label="Top story on homepage" value={a.featured} onChange={(v) => set("featured", v)} />
               {a.status === "published" && <Btn className="w-full" onClick={() => save(false)}>Unpublish</Btn>}
