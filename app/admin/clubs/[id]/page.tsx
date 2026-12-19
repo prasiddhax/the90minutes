@@ -146,10 +146,10 @@ function ClubEditor() {
               </div>
               <div className="space-y-3">
                 <div className="grid grid-cols-[1fr_130px] gap-3">
-                  <Label label="Owner / president name">{input("owner_name")}</Label>
+                  <Label label="Owner / president / board director">{input("owner_name")}</Label>
                   <Label label="Title">
                     <select className="field" value={c.owner_title} onChange={(e) => set("owner_title", e.target.value)}>
-                      {["Owner", "President", "Chairman", "Founder"].map((t) => <option key={t}>{t}</option>)}
+                      {["Owner", "President", "Chairman", "Founder", "CEO", "Board director"].map((t) => <option key={t}>{t}</option>)}
                     </select>
                   </Label>
                 </div>
